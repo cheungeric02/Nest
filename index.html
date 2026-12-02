@@ -101,20 +101,29 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .bk-tag{font-size:.66rem;font-weight:600;padding:2px 7px;border-radius:var(--r-full);background:var(--surface-container-high);color:var(--on-surface-variant)}
 
 /* ---------- Segmented space toggle ---------- */
-.segmented{display:flex;background:var(--surface-container);border-radius:var(--r-full);padding:4px;margin:4px 16px 12px;gap:4px}
-.segmented button{flex:1;padding:10px;border-radius:var(--r-full);font-weight:600;font-size:.95rem;color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;gap:6px;transition:.15s}
-.segmented button.active{background:var(--primary);color:var(--on-primary);box-shadow:var(--shadow)}
+.segmented{display:flex;background:var(--surface-container);border-radius:var(--r-full);padding:4px;margin:4px 16px 12px;gap:4px;position:relative}
+.seg-thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 6px);border-radius:var(--r-full);background:var(--primary);box-shadow:var(--shadow);transition:transform .28s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.segmented.shared .seg-thumb{transform:translateX(calc(100% + 4px))}
+.segmented button{flex:1;padding:10px;border-radius:var(--r-full);font-weight:600;font-size:.95rem;color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;gap:6px;transition:color .2s;position:relative;z-index:1}
+.segmented button.active{color:var(--on-primary)}
 
 /* ---------- Content ---------- */
 .content{padding:0 16px}
-.content{overflow-x:clip}
+.content{overflow-x:clip;position:relative}
 /* 2.2 polish: the view only animates when you actually go somewhere (tab / space / month) */
 .view.enter-fade{animation:fade .22s ease}
-.view.enter-l{animation:enterL .24s cubic-bezier(.2,.8,.2,1)}
-.view.enter-r{animation:enterR .24s cubic-bezier(.2,.8,.2,1)}
+.view.enter-l>*:not(.month-nav){animation:enterL .28s cubic-bezier(.25,.8,.25,1) backwards}
+.view.enter-r>*:not(.month-nav){animation:enterR .28s cubic-bezier(.25,.8,.25,1) backwards}
+/* the page you are leaving slides out the other side */
+.view-ghost{position:absolute;top:0;left:16px;right:16px;overflow:hidden;pointer-events:none}
+.view-ghost .month-nav{visibility:hidden}
+.view-ghost.exit-l>*{animation:exitL .28s cubic-bezier(.25,.8,.25,1) forwards}
+.view-ghost.exit-r>*{animation:exitR .28s cubic-bezier(.25,.8,.25,1) forwards}
+@keyframes exitL{to{opacity:0;transform:translateX(-105%)}}
+@keyframes exitR{to{opacity:0;transform:translateX(105%)}}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@keyframes enterL{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
-@keyframes enterR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes enterL{from{opacity:.3;transform:translateX(-105%)}to{opacity:1;transform:none}}
+@keyframes enterR{from{opacity:.3;transform:translateX(105%)}to{opacity:1;transform:none}}
 /* charts draw themselves on arrival */
 .view.anim .cmp-chart rect{transform-box:fill-box;transform-origin:50% 100%;animation:barGrow .3s cubic-bezier(.2,.8,.2,1) backwards}
 .view.anim .cmp-chart text{animation:fadeOnly .3s ease backwards}
@@ -129,11 +138,11 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .amt-pop{display:inline-block;animation:amtPop .16s cubic-bezier(.34,1.56,.64,1)}
 @keyframes amtPop{from{transform:scale(1.08)}to{transform:none}}
 @media (prefers-reduced-motion: reduce){
-  .view,.view.anim .cmp-chart rect,.view.anim .cmp-chart text,.tx.tx-new,.save-dot.tick,.amt-pop{animation:none!important}
+  .view,.view>*,.view-ghost>*,.view.anim .cmp-chart rect,.view.anim .cmp-chart text,.tx.tx-new,.save-dot.tick,.amt-pop{animation:none!important}
   .pace::before{animation:none!important;opacity:.16}
   .ph-fill::after,.pace-bar .here,.chip-delta{animation:none!important}
   .pace-more,.pace-tog .chev,.hero-dots i{transition:none!important}
-  .fab,.key{transition:none!important}
+  .fab,.key,.seg-thumb{transition:none!important}
   .fab:active,.key:active{transform:none!important}
 }
 
@@ -680,6 +689,7 @@ h1,h2,h3,h4{margin:0;font-weight:600}
     </div>
 
     <div class="segmented" id="spaceToggle">
+      <span class="seg-thumb"></span>
       <button data-space="personal" onclick="setSpace('personal')">🧍 Personal</button>
       <button data-space="shared" onclick="setSpace('shared')">🤝 Shared</button>
     </div>
@@ -737,9 +747,10 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 28;
+const APP_VERSION = 29;
 const PATCH_NOTES = [
-  { v:28, ver:'2.2', date:'2026-12-02', title:'Polish', notes:[
+  { v:29, ver:'2.2', date:'2026-12-02', title:'Polish', notes:[
+    'Changing month now slides like turning a page — forward comes in from the right, back from the left — and the Personal / Shared switch glides across like a slider.',
     'The Home projection card got livelier: a soft glow behind the big number breathes green when you’re on track, amber when it’s tight and red for a shortfall.',
     'Swipe the big number sideways to flip between Projected, So far and how your spending compares with last month.',
     'New “you are here” marker: a pulsing dot shows how much of your budget is used, next to a dotted line for where an even pace would be today.',
@@ -1727,6 +1738,7 @@ function animAfterRender(c, snap, nav){
 function render(){
   // toggle chrome
   document.querySelectorAll('#spaceToggle button').forEach(b=>b.classList.toggle('active',b.dataset.space===activeSpace));
+  document.getElementById('spaceToggle').classList.toggle('shared', activeSpace==='shared');
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   updThemeBtn();
 
@@ -1751,9 +1763,23 @@ function render(){
     else enter = key[2]>prev[2] ? 'enter-r' : 'enter-l';
   }
   const snap = reduceMotion() ? null : animSnapshot(c);
+  // month / space change: keep a copy of the old page so it can slide out as the new one slides in
+  let ghost=null;
+  if(enter==='enter-l' || enter==='enter-r'){
+    const old=c.querySelector('.view:not(.view-ghost)');
+    if(old){
+      ghost=old.cloneNode(true);
+      ghost.className='view view-ghost '+(enter==='enter-r'?'exit-l':'exit-r');
+      ghost.setAttribute('aria-hidden','true');
+      ghost.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+      ghost.style.cssText='top:'+old.offsetTop+'px;left:'+old.offsetLeft+'px;right:auto;width:'+old.offsetWidth+'px;height:'+Math.min(old.offsetHeight, window.innerHeight*1.5)+'px';
+    }
+  }
   _navKey=key.join('|');
   c.innerHTML=`<div class="view${enter?' anim '+enter:''}">${html}</div>`;
-  animAfterRender(c, snap, nav);
+  const view=c.firstElementChild;
+  if(ghost){ c.appendChild(ghost); setTimeout(()=>ghost.remove(), 320); }
+  animAfterRender(view, snap, nav);
 }
 
 /* =====================================================================
