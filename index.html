@@ -130,6 +130,9 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 @keyframes amtPop{from{transform:scale(1.08)}to{transform:none}}
 @media (prefers-reduced-motion: reduce){
   .view,.view.anim .cmp-chart rect,.view.anim .cmp-chart text,.tx.tx-new,.save-dot.tick,.amt-pop{animation:none!important}
+  .pace::before{animation:none!important;opacity:.16}
+  .ph-fill::after,.pace-bar .here,.chip-delta{animation:none!important}
+  .pace-more,.pace-tog .chev,.hero-dots i{transition:none!important}
   .fab,.key{transition:none!important}
   .fab:active,.key:active{transform:none!important}
 }
@@ -221,6 +224,44 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .leftover-done{background:var(--surface-container-high)}
 
 /* on-pace projection — single-bar bridge */
+/* hero polish (2.2): status glow, swipeable hero, you-are-here marker, change chip, tap to expand */
+.pace{position:relative;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pace>*{position:relative}
+.pace::before{content:'';position:absolute;left:-50px;top:-70px;width:260px;height:200px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,var(--glow,var(--primary)),transparent);opacity:.2;animation:breathe 4.5s ease-in-out infinite}
+.pace.g-warn{--glow:var(--warn)} .pace.g-neg{--glow:var(--error)}
+@keyframes breathe{0%,100%{opacity:.1;transform:scale(.92)}50%{opacity:.26;transform:scale(1.06)}}
+.pace .head2>.hero-wrap{flex:1;min-width:0}
+.hero-pager{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.hero-pager::-webkit-scrollbar{display:none}
+.hero-pg{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.hero-dots{display:flex;gap:5px;margin-top:9px}
+.hero-dots i{width:6px;height:6px;border-radius:3px;background:var(--outline-variant);transition:width .2s,background .2s}
+.hero-dots i.on{width:16px;background:var(--primary)}
+.chip-delta{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:var(--r-full);font-size:.74rem;font-weight:800;white-space:nowrap;
+  background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary);animation:chipIn .25s cubic-bezier(.34,1.56,.64,1),chipOut .3s ease 2.1s forwards}
+.chip-delta.bad{background:color-mix(in srgb,var(--error) 16%,transparent);color:var(--error)}
+@keyframes chipIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes chipOut{to{opacity:0;transform:translateY(-4px)}}
+.pace-here{margin-top:16px}
+.ph-track{position:relative;height:6px;border-radius:3px;background:var(--surface-container-highest)}
+.ph-fill{position:relative;height:100%;border-radius:3px;background:var(--primary);min-width:0}
+.ph-fill.over{background:var(--error)}
+.ph-fill::after,.pace-bar .here{content:'';position:absolute;width:12px;height:12px;border-radius:50%;background:var(--surface);border:3px solid var(--primary);box-sizing:border-box;animation:herePulse 1.8s ease-out infinite}
+.ph-fill::after{right:-6px;top:-3px}
+.ph-fill.over::after{border-color:var(--error)}
+.pace-bar .here{top:13px;margin-left:-6px;border-color:var(--on-surface);z-index:1}
+@keyframes herePulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--primary) 55%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+.ph-ghost{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dotted var(--on-surface-variant);opacity:.75}
+.pace-bar .ph-ghost{top:0;bottom:0;border-left-color:var(--on-surface)}
+.ph-cap{display:flex;justify-content:space-between;gap:10px;font-size:.74rem;color:var(--on-surface-variant);margin-top:8px}
+.ph-cap b{color:var(--on-surface)} .ph-cap b.neg{color:var(--error)} .ph-cap b.pos{color:var(--primary)}
+.pace-more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s cubic-bezier(.3,1.25,.5,1)}
+.pace-more.open{grid-template-rows:1fr}
+.pace-more>div{overflow:hidden;min-height:0}
+.pace-tog{text-align:center;font-size:.76rem;font-weight:600;color:var(--on-surface-variant);margin-top:12px}
+.pace-tog .chev{display:inline-block;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.pace.open .pace-tog .chev{transform:rotate(180deg)}
 .pace .head2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .pace .hero{font-size:1.95rem;font-weight:800;color:var(--primary);line-height:1}
 .pace .hero.muted{color:var(--on-surface-variant)}
@@ -696,9 +737,14 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 27;
+const APP_VERSION = 28;
 const PATCH_NOTES = [
-  { v:27, ver:'2.2', date:'2026-12-02', title:'Polish', notes:[
+  { v:28, ver:'2.2', date:'2026-12-02', title:'Polish', notes:[
+    'The Home projection card got livelier: a soft glow behind the big number breathes green when you’re on track, amber when it’s tight and red for a shortfall.',
+    'Swipe the big number sideways to flip between Projected, So far and how your spending compares with last month.',
+    'New “you are here” marker: a pulsing dot shows how much of your budget is used, next to a dotted line for where an even pace would be today.',
+    'When the projection changes, a small ▲ / ▼ chip shows by how much for a couple of seconds.',
+    'Tap the card to unfold the full breakdown, and tap again to tuck it away.',
     'Nest feels livelier: the big numbers on Home roll to their new value instead of jumping.',
     'Progress bars grow into place, and the “keep” line on the pace bar slides to where it belongs.',
     'The ＋ button and keypad have a springy press, the amount pops as you type, and your phone gives a tiny buzz.',
@@ -1572,11 +1618,50 @@ function setTab(t){ activeTab=t; render(); window.scrollTo({top:0,behavior:'smoo
 // ===== 2.2 polish: small motion helpers (CSS + plain JS, all ≤ ~300 ms, off under "reduce motion") =====
 let _navKey='', _flashTxId=null;
 const ANIM_NUM='.pace .hero,.settle .big,.leftover-remind .big';
-const ANIM_BAR='.fill,.track .seg,.pace-bar .seg,.pace-bar .s-spend,.pace-bar .s-loss';
+const ANIM_BAR='.fill,.track .seg,.pace-bar .seg,.pace-bar .s-spend,.pace-bar .s-loss,.ph-fill';
 const ANIM_MS=280;
 function reduceMotion(){ try{ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } }
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||8); }catch(e){} }
 function numIn(txt){ const m=/\d[\d,]*(?:\.\d+)?/.exec(txt||''); return m ? {i:m.index, len:m[0].length, v:parseFloat(m[0].replace(/,/g,'')), dec:(m[0].split('.')[1]||'').length} : null; }
+let _heroPg=0, _heroLast=null;
+function paceOpen(){ try{ return localStorage.getItem('nest_paceOpen')==='1'; }catch(e){ return false; } }
+function togglePace(card){
+  const open=!card.classList.contains('open');
+  card.classList.toggle('open',open);
+  const m=card.querySelector('.pace-more'); if(m) m.classList.toggle('open',open);
+  const l=card.querySelector('.pace-tog .lbl'); if(l) l.textContent=open?'Hide breakdown':'Show breakdown';
+  try{ localStorage.setItem('nest_paceOpen', open?'1':'0'); }catch(e){}
+}
+function heroScroll(el){
+  const pg=Math.round(el.scrollLeft/Math.max(1,el.clientWidth)); _heroPg=pg;
+  const dots=el.parentElement.querySelectorAll('.hero-dots i'); dots.forEach((d,i)=>d.classList.toggle('on',i===pg));
+}
+// the breakdown that unfolds when you tap the card + its "Show breakdown" handle
+function paceMore(list){
+  const open=paceOpen();
+  return `<div class="pace-more${open?' open':''}"><div>${list}</div></div>
+    <div class="pace-tog"><span class="lbl">${open?'Hide breakdown':'Show breakdown'}</span> <span class="chev">▾</span></div>`;
+}
+// "you are here": how much of the month's budget is used vs. where an even pace would be today
+function evenPaceCap(used, budget, frac){
+  const diff=Math.round(used - budget*frac);
+  const txt = Math.abs(diff)<1 ? '<b>right on</b> an even pace'
+            : `<b class="${diff>0?'':'pos'}">${fmt0(diff)} ${diff>0?'over':'under'}</b> an even pace`;
+  return `<div class="ph-cap"><span>● you · ┊ even pace today</span><span>${txt}</span></div>`;
+}
+function heroChip(c, nav){
+  const h0=c.querySelector('.pace .hero');
+  if(!h0){ _heroLast=null; return; }
+  const n=numIn(h0.textContent); if(!n) return;
+  const val=(h0.textContent.slice(0,n.i).indexOf('−')>=0?-1:1)*n.v, last=_heroLast;
+  _heroLast=val;
+  if(nav || last==null || Math.abs(val-last)<1) return;
+  const d=val-last, upBad=h0.dataset.up==='bad', cap=h0.parentElement.querySelector('.cap'); if(!cap) return;
+  const chip=document.createElement('span');
+  chip.className='chip-delta'+(((d>0)===upBad)?' bad':'');
+  chip.textContent=(d>0?'▲ ':'▼ ')+fmt0(d);
+  cap.appendChild(chip); setTimeout(()=>chip.remove(), 2500);
+}
 function animSnapshot(c){
   const nums=[...c.querySelectorAll(ANIM_NUM)].map(el=>{ if(el._cv!=null) return el._cv; const n=numIn(el.textContent); return n?n.v:null; });
   const bars=[...c.querySelectorAll(ANIM_BAR)].map(el=>el._tw||el.style.width||'');
@@ -1585,6 +1670,8 @@ function animSnapshot(c){
 }
 function animAfterRender(c, snap, nav){
   const flash=_flashTxId; _flashTxId=null;
+  const pgr=c.querySelector('.hero-pager'); if(pgr && _heroPg) pgr.scrollLeft=_heroPg*pgr.clientWidth;
+  heroChip(c, nav);
   if(!snap) return;                       // reduce motion: everything simply appears
   // #1 numbers roll to their new value
   c.querySelectorAll(ANIM_NUM).forEach((el,i)=>{
@@ -2176,15 +2263,43 @@ function onPaceCard(savings, expectedIncome, remainingBudget, futureYM){
   list+=`<div class="pace-li tot"><span class="nm">${fm?'Planned':'Projected'} net saved</span><span class="v ${projNet<0?'neg':''}">${projNet<0?'−':''}${fmt0(projNet)}</span></div>`;
   list+=`</div>`;
 
-  return `<div class="card pace">
+  // swipeable hero: Projected · So far · vs last month (current month only)
+  const pages=[`<div class="hero ${heroCls}">${projNet<0?'−':''}${fmt0(projNet)}</div><div class="cap">${cap}</div>`];
+  let here='';
+  if(!fm){
+    const sp=curSpace(), nowYM=ymKey(t), day=t.getDate();
+    const mtx=effMonthTx(sp,nowYM), spentNow=sumBy(mtx,'expense');
+    pages.push(`<div class="hero ${netSoFar<-0.5?'neg':''}">${netSoFar<0?'−':''}${fmt0(netSoFar)}</div><div class="cap">net saved so far this month</div>`);
+    const ptx=effMonthTx(sp,addMonthsYM(nowYM,-1)).filter(x=>x.type==='expense');
+    if(ptx.length){
+      const prevSpent=ptx.filter(x=>+String(x.date).slice(8,10)<=day).reduce((a,x)=>a+(+x.amount||0),0);
+      const d=Math.round(spentNow-prevSpent), pmLbl=parseYM(addMonthsYM(nowYM,-1)).toLocaleString('en-US',{month:'short'});
+      pages.push(Math.abs(d)<1
+        ? `<div class="hero muted">${fmt0(0)}</div><div class="cap">same spending as by ${pmLbl} ${day}</div>`
+        : `<div class="hero ${d>0?'neg':''}">${d>0?'▲':'▼'} ${fmt0(d)}</div><div class="cap">spent ${d>0?'more':'less'} than by ${pmLbl} ${day}</div>`);
+    }
+    // you-are-here strip: budget used so far vs. an even pace
+    let tb=0, used=0;
+    (sp.categories||[]).filter(c=>c.type==='expense'&&!c.pool).forEach(c=>{
+      const tg=effectiveTarget(sp,c,nowYM); if(tg>0){ tb+=tg; used+=spentByCat(mtx,c.id); }
+    });
+    if(tb>0.5){
+      const frac=Math.min(1,day/dim), uW=Math.max(0,Math.min(100,used/tb*100));
+      here=`<div class="pace-here"><div class="ph-track"><i class="ph-ghost" style="left:${(frac*100).toFixed(1)}%"></i><div class="ph-fill${used>tb+0.5?' over':''}" style="width:${uW.toFixed(1)}%"></div></div>${evenPaceCap(used,tb,frac)}</div>`;
+    }
+  }
+  const pg=Math.min(_heroPg, pages.length-1);
+  const heroHTML = pages.length>1
+    ? `<div class="hero-wrap"><div class="hero-pager" onscroll="heroScroll(this)">${pages.map(x=>`<div class="hero-pg">${x}</div>`).join('')}</div>
+        <div class="hero-dots">${pages.map((x,i)=>`<i class="${i===pg?'on':''}"></i>`).join('')}</div></div>`
+    : `<div>${pages[0]}</div>`;
+
+  return `<div class="card pace ${good?'g-ok':(projNet<-0.5?'g-neg':'g-warn')}${paceOpen()?' open':''}" onclick="togglePace(this)">
     <div class="head2">
-      <div>
-        <div class="hero ${heroCls}">${projNet<0?'−':''}${fmt0(projNet)}</div>
-        <div class="cap">${cap}</div>
-      </div>
+      ${heroHTML}
       <div class="month">${fm ? fm.toLocaleString('en-US',{month:'short'})+' · plan<br>not started' : `${monLbl} · day ${t.getDate()}<br>of ${dim}`}</div>
     </div>
-    ${bar}${brk}${list}
+    ${bar}${brk}${here}${paceMore(list)}
   </div>`;
 }
 
@@ -2217,7 +2332,11 @@ function spendPaceCard(spent, budget){
   if(spentW>0.3) bar+=`<div class="seg s-net" style="width:${spentW.toFixed(1)}%"></div>`;
   if(extraW>0.3) bar+=`<div class="seg s-inc" style="width:${extraW.toFixed(1)}%"></div>`;
   if(budgetW>1 && budgetW<99) bar+=`<div class="divider" style="left:${budgetW.toFixed(1)}%"></div>`;
-  bar+=`</div>`;
+  // you are here (end of what's spent) vs. where an even pace would be today
+  const evenW=pct(budget*frac);
+  if(evenW>1 && evenW<99) bar+=`<i class="ph-ghost" style="left:${evenW.toFixed(1)}%"></i>`;
+  if(spentW>3) bar+=`<i class="here" style="left:${Math.min(97,spentW).toFixed(1)}%"></i>`;
+  bar+=`</div>`+evenPaceCap(spent, budget, frac);
 
   const remaining=Math.round((budget-spent)*100)/100;
   let list=`<div class="pace-list">`;
@@ -2227,15 +2346,15 @@ function spendPaceCard(spent, budget){
   list+=`<div class="pace-li tot"><span class="nm">Projected month-end spend</span><span class="v ${over>0.5?'neg':''}">${fmt0(proj)}</span></div>`;
   list+=`</div>`;
 
-  return `<div class="card pace">
+  return `<div class="card pace ${over>0.5?'g-neg':(over<-0.5?'g-ok':'g-warn')}${paceOpen()?' open':''}" onclick="togglePace(this)">
     <div class="head2">
       <div>
-        <div class="hero ${heroCls}">${fmt0(proj)}</div>
+        <div class="hero ${heroCls}" data-up="bad">${fmt0(proj)}</div>
         <div class="cap">${cap}</div>
       </div>
       <div class="month">${monLbl} · day ${day}<br>of ${dim}</div>
     </div>
-    ${bar}${list}
+    ${bar}${paceMore(list)}
   </div>`;
 }
 
