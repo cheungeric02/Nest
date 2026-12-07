@@ -558,6 +558,51 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .rc-viewer.show{display:flex}
 .rc-viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 .rc-close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:1.1rem;cursor:pointer}
+.mt16{margin-top:16px}
+.sc-setup{display:flex;flex-direction:column;gap:14px;margin:6px 0 2px}
+.sc-step{display:flex;gap:12px;align-items:flex-start}
+.sc-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--primary);color:var(--on-primary,#fff);font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:6px}
+.sc-stxt{flex:1;min-width:0}
+.sc-stxt a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center}
+.sc-open{display:flex;align-items:center;justify-content:center;gap:8px;margin:-2px 0 14px}
+.sc-steps{margin:4px 0 12px;padding-left:20px;line-height:1.5;font-size:.9rem}
+.sc-steps a{color:var(--primary);font-weight:600}
+.sc-adv{margin-top:12px}.sc-adv summary{cursor:pointer;color:var(--on-surface-variant);font-size:.85rem}
+.sc-note{margin-top:12px;padding:10px 12px;border-radius:var(--r-md);background:var(--surface-container-high);font-size:.8rem;color:var(--on-surface-variant)}
+.sc-reading{display:flex;flex-direction:column;align-items:center;padding:42px 0 54px;text-align:center}
+.sc-spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--primary-container);border-top-color:var(--primary);animation:scSpin .9s linear infinite}
+@keyframes scSpin{to{transform:rotate(360deg)}}
+.sc-bar{margin:12px 0 4px;padding:12px 14px;border-radius:var(--r-md);background:var(--surface-container-high);font-weight:600;font-size:.9rem}
+.sc-bar.ok{background:color-mix(in srgb,var(--success) 16%,transparent);color:var(--success)}
+.sc-bar.bad{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.sc-bsub{font-weight:400;font-size:.8rem;margin-top:4px;color:var(--on-surface-variant)}
+.sc-link{background:none;border:0;padding:0;font:inherit;color:var(--primary);text-decoration:underline;cursor:pointer}
+.sc-warn{margin:-4px 0 8px;font-size:.8rem;color:var(--warn);font-weight:600}
+.sc-grp{margin:8px 0;border-radius:var(--r-lg);background:var(--surface-container);overflow:hidden}
+.sc-grp.unsure{box-shadow:inset 0 0 0 2px var(--warn)}
+.sc-grp.out{opacity:.62}
+.sc-gh{display:flex;align-items:center;gap:8px;width:100%;padding:12px 14px;border:0;background:var(--surface-container-high);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.sc-dest{flex:none;padding:3px 9px;border-radius:999px;font-size:.7rem;font-weight:700;background:var(--surface-container-highest,var(--surface-container));color:var(--on-surface-variant)}
+.sc-dest.d-mine{background:var(--primary-container);color:var(--on-primary-container,var(--primary))}
+.sc-dest.d-shared{background:color-mix(in srgb,var(--success) 20%,transparent);color:var(--success)}
+.sc-dest.d-theirs{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.sc-gn{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-gt{font-weight:800;font-variant-numeric:tabular-nums}
+.sc-it{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;border-top:1px solid var(--outline-variant);cursor:pointer;font-size:.9rem}
+.sc-it:active{background:var(--surface-container-high)}
+.sc-in{min-width:0;flex:1}
+.sc-ip{font-variant-numeric:tabular-nums;white-space:nowrap}.sc-ip s{color:var(--on-surface-variant);font-size:.8rem}
+.sc-tax,.sc-chk{font-style:normal;font-size:.62rem;font-weight:700;margin-left:6px;padding:1px 6px;border-radius:6px;vertical-align:2px}
+.sc-tax{background:var(--surface-container-high);color:var(--on-surface-variant)}
+.sc-chk{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.sc-ed{padding:10px 14px 12px;background:var(--surface-container-low,var(--surface));border-top:1px solid var(--outline-variant)}
+.sc-gsub{padding:6px 14px 10px;font-size:.75rem;color:var(--on-surface-variant);text-align:right}
+.sc-tot,.sc-sum{margin:14px 0;padding:12px 14px;border-radius:var(--r-lg);background:var(--surface-container)}
+.sc-toth{font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--on-surface-variant);margin-bottom:6px}
+.sc-tr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;font-size:.9rem}
+.sc-tr .input{max-width:120px;text-align:right;padding:8px 10px}
+.sc-part{margin:-4px 0 12px;padding:8px 12px;border-radius:var(--r-md);background:var(--surface-container-high);font-size:.82rem;color:var(--on-surface-variant)}
+@media (prefers-reduced-motion: reduce){ .sc-spin{animation-duration:2.4s} }
 .key.fn{padding:10px 16px;font-size:1.15rem;background:var(--surface-container);color:var(--on-surface-variant)}
 .key.eq{grid-column:1/-1;background:var(--primary);color:var(--on-primary)}
 .key.eq:active{filter:brightness(.94);background:var(--primary)}
@@ -747,8 +792,14 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 29;
+const APP_VERSION = 30;
 const PATCH_NOTES = [
+  { v:30, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
+    'New: Scan a receipt. Tap 🧾 Scan a receipt at the top of Add expense, snap the receipt (up to 3 photos for a long one) and Nest splits it into one entry per category, with tax already worked in.',
+    'On the review screen, tap any item to send it to Mine, Shared, your partner’s, or leave it out. Tap a heading to move a whole group at once. A green bar means everything matches the receipt total.',
+    'Sales tax is shared out only across the items that were actually taxed, and discounts come off the item they belong to. Add the amount you paid to spread a tip too.',
+    'Items marked “check” are worth a quick look. When you fix a category, Nest remembers it for next time.',
+    'Scanning uses your own free Google Gemini key. Set it up once in Settings → 🧾 Receipt scanning. The key stays on your phone and is never synced.']},
   { v:29, ver:'2.2', date:'2026-12-02', title:'Polish', notes:[
     'Changing month now slides like turning a page — forward comes in from the right, back from the left — and the Personal / Shared switch glides across like a slider.',
     'The Home projection card got livelier: a soft glow behind the big number breathes green when you’re on track, amber when it’s tight and red for a shortfall.',
@@ -3089,7 +3140,7 @@ function openEdit(id){
             paidBy:t.paidBy||user.uid, splitType:(t.split&&t.split.type)||'equal',
             customMine:t.split&&t.split.shares?String(t.split.shares[user.uid]??''):'',
             customPct:(t.split&&t.split.pct!=null)?String(t.split.pct):'', repeat:'none',
-            receipts:asArray(t.receipts).map(id=>({id, url:null})), rcptRemoved:[]};
+            receipts:asArray(t.receipts).map(id=>({id, url:null})), rcptRemoved:[], scanId:t.scanId||null};
   renderAddSheet(true);
   hydrateDraftReceipts();
 }
@@ -3130,6 +3181,7 @@ function renderAddSheet(){
   let html=`<div class="grabber"></div>
     <div class="between"><h2 style="margin:0">${isRec?'Edit recurring':(isEdit?'Edit':'Add')} ${d.type}</h2>
       ${isEdit?`<button class="icon-btn" onclick="deleteTx('${d.id}')" title="Delete">🗑️</button>`:''}</div>`;
+  if(isEdit && d.scanId) html+=scanChipHTML(d);
   if(showChooser){
     // type toggle + Personal/Shared chooser (+ ⭐ favourites) share one row to save vertical space
     html+=`<div class="addhead">
@@ -3141,7 +3193,7 @@ function renderAddSheet(){
         </div>
         ${starBtn}
       </div>
-    </div>${d.space==='shared'?`<div class="sub" style="margin:-4px 0 12px">Split it below — your share shows on your Personal budget too.</div>`:''}`;
+    </div><button class="btn tonal block sc-open" onclick="openScan(addDraft.space)">🧾 Scan a receipt</button>${d.space==='shared'?`<div class="sub" style="margin:-4px 0 12px">Split it below — your share shows on your Personal budget too.</div>`:''}`;
   } else if(isFresh){
     // fresh income add — no space chooser, but keep the ⭐ favourites opener
     html+=`<div class="addhead"><div class="type-toggle">${toggleBtns}</div>${starBtn}</div>`;
@@ -3938,7 +3990,7 @@ function saveTx(){
     t.split=computeSplit(sp,amtR,d.paidBy,d.splitType,d.customMine,d.customPct);
   }
   sp.transactions=asArray(sp.transactions);
-  if(d.id){ const i=sp.transactions.findIndex(x=>x.id===d.id); if(i>=0){ const o=sp.transactions[i]; if(o.recurringId!=null) t.recurringId=o.recurringId; if(o.occ!=null) t.occ=o.occ; if(o.at!=null) t.at=o.at; sp.transactions[i]=t; } }
+  if(d.id){ const i=sp.transactions.findIndex(x=>x.id===d.id); if(i>=0){ const o=sp.transactions[i]; if(o.recurringId!=null) t.recurringId=o.recurringId; if(o.occ!=null) t.occ=o.occ; if(o.at!=null) t.at=o.at; if(o.scanId) t.scanId=o.scanId; sp.transactions[i]=t; } }
   else sp.transactions.push(t);
   logActivity(d.space, d.type==='income'?'💰':'🧾',
     (d.id?'Edited ':'Added ')+(d.type==='income'?'income':'expense'),
@@ -4009,6 +4061,664 @@ function deleteAllReceipts(space, txId){
   db.ref(path).remove().catch(rcptErr);
 }
 // Shrink a photo to ≤1280px on the long side as JPEG (~100–250 KB) — plenty to read a receipt.
+/* =====================================================================
+   RECEIPT SCANNING (Nest 3.0)
+   Gemini only READS the photo (items, tax flags, printed totals). All the
+   arithmetic — discounts, each item's share of tax, tips, the check against
+   the printed total — is done here in integer cents so entries always add up.
+   The Gemini key lives in THIS phone's localStorage only (nest_geminiKey):
+   never in Firebase, never in the code.
+   ===================================================================== */
+function rcCents(n){ return Math.round((Number(n)||0)*100); }
+// Split `total` cents across `weights` in proportion, exact to the cent
+// (largest-remainder). Works for negative totals; zero/negative weight sum -> equal split.
+function rcAllocate(total, weights){
+  const n=weights.length; if(!n) return [];
+  let w=weights.map(x=>Math.max(0,x)), sum=w.reduce((a,b)=>a+b,0);
+  if(sum<=0){ w=weights.map(()=>1); sum=n; }
+  const sign=total<0?-1:1, T=Math.abs(total);
+  const exact=w.map(x=>T*x/sum), out=exact.map(Math.floor);
+  let left=T-out.reduce((a,b)=>a+b,0);
+  const order=exact.map((e,i)=>[e-Math.floor(e),w[i],i]).sort((a,b)=>b[0]-a[0]||b[1]-a[1]||a[2]-b[2]);
+  for(let k=0;k<order.length&&left>0;k++){ if(w[order[k][2]]>0||sum===n){ out[order[k][2]]++; left--; } }
+  return out.map(x=>x*sign);
+}
+// scan = { items:[{name,amount,taxFlag,categoryId,dest:'mine'|'shared'|'theirs'|'out',isDiscount,
+//                  discountOf:<item index>|'above'|'all'}], subtotal, taxes:[{label,flag,amount}], total, paid }
+function rcCompute(scan){
+  const warnings=[];
+  const src=(scan.items||[]).map((it,i)=>Object.assign({},it,{i,c:rcCents(it.amount)}));
+  const lines=src.filter(it=>!it.isDiscount && (it.c!==0 || it.name))
+                 .map(it=>({i:it.i,name:it.name||'',net:it.c,gross:it.c,taxFlag:(it.taxFlag||'').toUpperCase(),
+                            categoryId:it.categoryId||'unsure',dest:it.dest||'shared',tax:0,tip:0,check:false}));
+  const byIdx={}; lines.forEach(l=>byIdx[l.i]=l);
+  let billDisc=0;
+
+  // 1 · fold discounts into the items they belong to
+  for(const d of src.filter(it=>it.isDiscount)){
+    const amt=-Math.abs(d.c);
+    let target=null;
+    if(typeof d.discountOf==='number') target=byIdx[d.discountOf]||null;
+    if(target===null && d.discountOf!=='all'){
+      for(let k=d.i-1;k>=0;k--){ if(byIdx[k]){ target=byIdx[k]; break; } }
+      if(target) target.check=true;                              // guessed "the item above" — worth a look
+    }
+    if(target){ target.net+=amt; continue; }
+    if(!lines.length){ warnings.push('Discount with no items'); continue; }
+    const parts=rcAllocate(amt, lines.map(l=>l.net));           // whole-bill discount
+    lines.forEach((l,k)=>l.net+=parts[k]); billDisc+=amt;
+  }
+
+  // 2 · share each printed tax line across the items that carry its flag
+  const taxes=(scan.taxes||[]).map(t=>({label:t.label||'Tax',flag:(t.flag||'').toUpperCase(),c:rcCents(t.amount)})).filter(t=>t.c!==0);
+  for(const t of taxes){
+    let el=t.flag ? lines.filter(l=>l.taxFlag.includes(t.flag)) : [];
+    if(!el.length) el=lines.filter(l=>l.taxFlag);
+    if(!el.length) el=lines;
+    const parts=rcAllocate(t.c, el.map(l=>l.net));
+    el.forEach((l,k)=>l.tax+=parts[k]);
+  }
+
+  // 3 · checks against what the receipt prints
+  const sumNet=lines.reduce((a,l)=>a+l.net,0), sumTax=taxes.reduce((a,t)=>a+t.c,0);
+  const hasSub=scan.subtotal!=null, hasTot=scan.total!=null;
+  const total=hasTot?rcCents(scan.total):sumNet+sumTax;
+  const subGap=hasSub?rcCents(scan.subtotal)-sumNet:0;
+  const unmatched=total-(sumNet+sumTax);
+  if(hasSub && Math.abs(subGap)>2) warnings.push('Items differ from the subtotal by '+(subGap/100).toFixed(2));
+  if(Math.abs(unmatched)>2) warnings.push('Receipt total differs by '+(unmatched/100).toFixed(2));
+
+  // 4 · tip = anything paid above the printed total, spread over kept items
+  const kept=lines.filter(l=>l.dest!=='out');
+  const paid=scan.paid!=null?rcCents(scan.paid):total;
+  const tip=Math.max(0,paid-total);
+  if(tip && kept.length){ const p=rcAllocate(tip, kept.map(l=>l.net+l.tax)); kept.forEach((l,k)=>l.tip=p[k]); }
+
+  // 5 · one entry per destination + category
+  const map={}, entries=[];
+  for(const l of kept){
+    const key=l.dest+'|'+l.categoryId;
+    let e=map[key]; if(!e){ e=map[key]={dest:l.dest,categoryId:l.categoryId,cents:0,net:0,tax:0,tip:0,items:[]}; entries.push(e); }
+    e.net+=l.net; e.tax+=l.tax; e.tip+=l.tip; e.cents+=l.net+l.tax+l.tip; e.items.push(l.name);
+  }
+  entries.forEach(e=>e.amount=e.cents/100);
+  const saved=entries.reduce((a,e)=>a+e.cents,0);
+  return { lines, entries, warnings, matches:Math.abs(unmatched)<=2 && Math.abs(subGap)<=2,
+           unmatchedCents:unmatched, subGapCents:subGap, totalCents:total, hasTotal:hasTot, tipCents:tip, savedCents:saved,
+           taxCents:sumTax, billDiscCents:billDisc,
+           leftOutCents:lines.filter(l=>l.dest==='out').reduce((a,l)=>a+l.net+l.tax,0) };
+}
+
+/* ---------- Gemini: key, model, request ---------- */
+const GEM_KEY_LS='nest_geminiKey', GEM_MODEL_LS='nest_geminiModel', GEM_NOTE_LS='nest_scanNoteSeen';
+const GEM_BASE='https://generativelanguage.googleapis.com/v1beta/';
+const GEM_FALLBACK_MODEL='gemini-2.5-flash';
+function gemKey(){ return (lsGet(GEM_KEY_LS)||'').trim(); }
+function gemModel(){ return (lsGet(GEM_MODEL_LS)||'').trim(); }
+function rcError(kind,msg){ const e=new Error(msg||kind); e.kind=kind; return e; }
+async function gemFetch(path, body, key){
+  if(navigator.onLine===false) throw rcError('offline');
+  const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(), 90000);
+  let res;
+  try{
+    res=await fetch(GEM_BASE+path, { method:body?'POST':'GET',
+      headers:Object.assign({'x-goog-api-key':key||gemKey()}, body?{'Content-Type':'application/json'}:{}),
+      body:body?JSON.stringify(body):undefined, signal:ctl.signal });
+  }catch(e){ throw rcError(e&&e.name==='AbortError'?'timeout':'offline'); }
+  finally{ clearTimeout(tm); }
+  let j=null; try{ j=await res.json(); }catch(e){}
+  if(!res.ok){
+    const msg=(j&&j.error&&j.error.message)||('HTTP '+res.status);
+    if(res.status===429) throw rcError('busy',msg);
+    if(res.status===401||res.status===403||(res.status===400&&/api key/i.test(msg))) throw rcError('key',msg);
+    if(res.status===404) throw rcError('model',msg);
+    if(res.status>=500) throw rcError('busy',msg);
+    throw rcError('other',msg);
+  }
+  return j||{};
+}
+// Ask Google which models this key can use and pick the newest plain "flash" one,
+// so Nest keeps working when Google retires a model name.
+async function gemPickModel(key){
+  let names=[], tok='';
+  for(let page=0;page<5;page++){
+    const j=await gemFetch('models?pageSize=200'+(tok?'&pageToken='+encodeURIComponent(tok):''), null, key);
+    asArray(j.models).forEach(m=>{ if(asArray(m.supportedGenerationMethods).includes('generateContent')) names.push(String(m.name||'').replace(/^models\//,'')); });
+    tok=j.nextPageToken||''; if(!tok) break;
+  }
+  const ver=n=>{ const m=n.match(/^gemini-(\d+(?:\.\d+)?)-/); return m?parseFloat(m[1]):0; };
+  const plain=names.filter(n=>/^gemini-\d+(\.\d+)?-flash$/.test(n)).sort((a,b)=>ver(b)-ver(a));
+  const loose=names.filter(n=>/^gemini-.*flash/.test(n) && !/lite|image|tts|live|audio|native|exp|robot|computer/.test(n))
+                   .sort((a,b)=>(/preview/.test(a)-/preview/.test(b))||ver(b)-ver(a));
+  const pick=plain[0]||(names.includes('gemini-flash-latest')?'gemini-flash-latest':'')||loose[0]||names[0]||GEM_FALLBACK_MODEL;
+  lsSet(GEM_MODEL_LS, pick);
+  return pick;
+}
+function gemErrText(e){
+  const k=e&&e.kind;
+  if(k==='offline') return 'Scanning needs internet. Check your connection and try again.';
+  if(k==='timeout') return 'Gemini took too long to answer. Try again.';
+  if(k==='key') return 'Your Gemini key didn’t work. Check it in Settings → Receipt scanning.';
+  if(k==='busy') return 'Gemini is busy or you’ve hit the free limit. Try again in a minute.';
+  if(k==='model') return 'That Gemini model isn’t available. Tap Test key in Settings to pick a current one.';
+  if(k==='unreadable') return 'Couldn’t read this receipt. Retake the photo in good light, or enter it by hand.';
+  return 'Something went wrong reading the receipt'+(e&&e.message?' ('+String(e.message).slice(0,140)+')':'')+'.';
+}
+
+/* ---------- Settings card ---------- */
+// Two-tap setup: (1) open Google's key page, (2) paste. A pasted key saves and tests itself.
+function gemStepsHTML(thenScan){
+  const ts=thenScan?esc(String(thenScan)):'';
+  return `<div class="sc-setup">
+      <div class="sc-step"><span class="sc-num">1</span><div class="sc-stxt">
+        <a class="btn filled block" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get my free key ↗</a>
+        <div class="sub mt8">Sign in with Google → tap <b>Create API key</b> → tap <b>Copy</b>. Then come back here.</div></div></div>
+      <div class="sc-step"><span class="sc-num">2</span><div class="sc-stxt">
+        <button class="btn tonal block" onclick="gemPasteKey('${ts}')">📋 Paste my key</button>
+        <input class="input mt8" id="gemKeyIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+          placeholder="…or long-press here and paste" oninput="gemKeyTyped(this,'${ts}')">
+        <div class="sub mt8" id="gemKeyMsg">Free. No card needed. The key stays on this phone only.</div></div></div>
+    </div>`;
+}
+function gemLooksLikeKey(v){ return /^AIza[0-9A-Za-z_\-]{30,}$/.test(v); }
+function gemKeyTyped(el, thenScan){
+  const v=(el.value||'').replace(/\s+/g,'');
+  if(gemLooksLikeKey(v)) gemUseKey(v, thenScan);
+}
+async function gemPasteKey(thenScan){
+  let v='';
+  try{ v=((navigator.clipboard&&await navigator.clipboard.readText())||'').replace(/\s+/g,''); }catch(e){}
+  const el=document.getElementById('gemKeyIn');
+  if(gemLooksLikeKey(v)){ if(el) el.value=v; gemUseKey(v, thenScan); return; }
+  if(el) el.focus();
+  const m=document.getElementById('gemKeyMsg');
+  if(m) m.innerHTML = v ? '⚠️ What’s copied doesn’t look like a Gemini key (they start with <b>AIza</b>). Copy it again from step 1.'
+                        : 'Couldn’t read the clipboard. Long-press the box above and tap <b>Paste</b>.';
+}
+let _gemUsing=false;
+async function gemUseKey(v, thenScan){
+  if(_gemUsing) return; _gemUsing=true;
+  const m=document.getElementById('gemKeyMsg'); if(m) m.innerHTML='⏳ Checking your key…';
+  try{
+    await gemPickModel(v);
+    lsSet(GEM_KEY_LS, v);
+    buzz(15); toast('✅ All set: receipt scanning is on');
+    if(thenScan) openScan(thenScan); else openSheet('settings');
+  }catch(e){
+    lsDel(GEM_MODEL_LS);
+    if(m) m.innerHTML='⚠️ '+(e&&e.kind==='key'?'Google didn’t accept that key. Copy it again from step 1 and paste it.':esc(gemErrText(e)));
+  }finally{ _gemUsing=false; }
+}
+function gemSettingsCardHTML(){
+  const k=gemKey(), m=gemModel();
+  let h=`<div class="card" style="box-shadow:none;background:var(--surface-container)"><h3>🧾 Receipt scanning</h3>`;
+  if(k){
+    h+=`<div class="sub mb8">Gemini key saved on this phone only · ••••${esc(k.slice(-4))}<br>Model: ${esc(m||'picked on first scan')}</div>
+      <div class="flex" style="gap:8px;flex-wrap:wrap">
+        <button class="btn tonal" onclick="gemTestKey()">Test key</button>
+        <button class="btn outline" onclick="gemRemoveKey()">Remove key</button>
+      </div>
+      <details class="sc-adv"><summary>Advanced</summary>
+        <div class="sub mb8 mt8">Model name — leave it alone unless Google renames it. Test key picks a current one for you.</div>
+        <div class="flex" style="gap:8px"><input class="input" id="gemModelIn" value="${esc(m)}" placeholder="${GEM_FALLBACK_MODEL}" autocapitalize="off" spellcheck="false">
+        <button class="btn tonal" onclick="gemSaveModel()">Save</button></div>
+      </details>`;
+  } else {
+    h+=`<div class="sub mb8">Snap a receipt and Nest splits it into one entry per category, tax included. Set up once in 2 taps. It uses your own free Google key, which stays on this phone. Your partner sets up their own.</div>
+      ${gemStepsHTML()}`;
+  }
+  return h+`</div>`;
+}
+async function gemTestKey(thenScan){
+  try{
+    const m=await gemPickModel();
+    toast('✅ Key works · using '+m);
+    if(thenScan) openScan(typeof thenScan==='string'?thenScan:null); else openSheet('settings');
+  }catch(e){
+    toast('⚠️ '+gemErrText(e));
+    if(!thenScan) openSheet('settings');
+  }
+}
+function gemRemoveKey(){
+  if(!confirm('Remove the Gemini key from this phone? Receipt scanning stops working here until you paste one again.')) return;
+  lsDel(GEM_KEY_LS); lsDel(GEM_MODEL_LS); openSheet('settings'); toast('Key removed');
+}
+function gemSaveModel(){
+  const el=document.getElementById('gemModelIn'); const v=((el&&el.value)||'').trim().replace(/^models\//,'');
+  if(v) lsSet(GEM_MODEL_LS, v); else lsDel(GEM_MODEL_LS);
+  openSheet('settings'); toast(v?'Model set to '+v:'Model reset');
+}
+
+/* ---------- the scan itself ---------- */
+const SCAN_MAX_PHOTOS = 3;
+let scanDraft=null;
+function rcHasPartner(){ return !!(data.shared && Object.keys(data.shared.members||{}).length>=2); }
+function rcPartnerUid(){ return Object.keys((data.shared&&data.shared.members)||{}).find(u=>u!==user.uid); }
+function openScan(fromSpace){
+  if(scanDraft && scanDraft.status==='review'){ scanDraft._shown=null; rcRender(); return; }
+  const space=((fromSpace||activeSpace)==='shared'&&data.shared)?'shared':'personal';
+  if(!gemKey()){
+    openSheetHTML(`<div class="grabber"></div><h2>🧾 Scan receipts</h2>
+      <div class="sub mb8">Nest reads a receipt photo with Google Gemini and splits it into one entry per category, tax included. You need your own free key — it stays on this phone only.</div>
+      ${gemStepsHTML(space)}`);
+    return;
+  }
+  scanDraft={ status:'pick', photos:[], home:(space==='shared'&&data.shared)?'shared':'mine',
+              store:'', date:todayStr(), items:[], taxes:[], subtotal:null, total:null, paid:'',
+              paidBy:user.uid, splitType:'equal', customPct:'', open:null };
+  rcRender();
+}
+function rcRender(){
+  const sd=scanDraft; if(!sd) return;
+  const html = sd.status==='pick'?rcPickHTML() : sd.status==='reading'?rcReadingHTML() : sd.status==='error'?rcErrorHTML() : rcReviewHTML();
+  if(sd._shown===sd.status) openSheetHTMLKeep(html); else openSheetHTML(html);
+  sd._shown=sd.status;
+}
+function rcBigImage(file){        // a sharper copy just for reading; the stored photo stays small
+  return new Promise((resolve, reject)=>{
+    const url=URL.createObjectURL(file); const img=new Image();
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const sc=Math.min(1, 2200/Math.max(img.naturalWidth, img.naturalHeight));
+      const c=document.createElement('canvas');
+      c.width=Math.round(img.naturalWidth*sc); c.height=Math.round(img.naturalHeight*sc);
+      const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL('image/jpeg', .82));
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('not an image')); };
+    img.src=url;
+  });
+}
+async function addScanFiles(input){
+  const sd=scanDraft; if(!sd) return;
+  const files=[...(input.files||[])]; input.value='';
+  const room=SCAN_MAX_PHOTOS-sd.photos.length;
+  if(files.length>room) toast(`Up to ${SCAN_MAX_PHOTOS} photos per receipt`);
+  for(const f of files.slice(0, Math.max(0,room))){
+    try{ const url=await compressImage(f), big=await rcBigImage(f); if(scanDraft!==sd) return; sd.photos.push({id:uid(), url, big}); }
+    catch(e){ toast('Couldn’t read that image'); }
+    if(sd.status==='pick') rcRender();
+  }
+}
+function rcRemovePhoto(i){ scanDraft.photos.splice(i,1); rcRender(); }
+function rcPickHTML(){
+  const sd=scanDraft, n=sd.photos.length;
+  const thumbs=sd.photos.map((p,i)=>`<div class="rc-thumb"><img src="${p.url}" alt="Photo ${i+1}">
+      <button class="rc-x" onclick="rcRemovePhoto(${i})" aria-label="Remove photo">✕</button></div>`).join('');
+  const seen=lsGet(GEM_NOTE_LS)==='1';
+  return `<div class="grabber"></div><h2>🧾 Scan a receipt</h2>
+    <div class="sub mb8">${n?`${n} of ${SCAN_MAX_PHOTOS} photos. For a long receipt add more, top to bottom.`:`Take a photo of the whole receipt, flat and in good light. A long one can take up to ${SCAN_MAX_PHOTOS} photos, top to bottom.`}</div>
+    <div class="rc-row">${thumbs}
+      ${n<SCAN_MAX_PHOTOS?`<button class="rc-add" onclick="document.getElementById('scCam').click()"><span>📷</span>Camera</button>
+      <button class="rc-add" onclick="document.getElementById('scGal').click()"><span>🖼️</span>Gallery</button>`:''}
+    </div>
+    <input type="file" id="scCam" accept="image/*" capture="environment" hidden onchange="addScanFiles(this)">
+    <input type="file" id="scGal" accept="image/*" multiple hidden onchange="addScanFiles(this)">
+    ${seen?'':`<div class="sc-note">The photo is sent to Google Gemini to be read. On Google’s free tier it may be used to improve their products.</div>`}
+    <button class="btn filled block mt16" ${n?'':'disabled style="opacity:.5"'} onclick="rcRead()">Read receipt</button>
+    <button class="btn text block" onclick="scanDraft=null;openAdd()">Enter it by hand instead</button>`;
+}
+function rcReadingHTML(){
+  return `<div class="grabber"></div><div class="sc-reading"><div class="sc-spin"></div>
+    <h2 style="margin:14px 0 4px">Reading receipt…</h2><div class="sub">Usually 5–15 seconds</div></div>`;
+}
+function rcErrorHTML(){
+  const sd=scanDraft, k=sd.err&&sd.err.kind;
+  return `<div class="grabber"></div><h2>🧾 Scan a receipt</h2>
+    <div class="sc-bar bad">⚠️ ${esc(gemErrText(sd.err))}</div>
+    ${k==='key'||k==='model'?`<button class="btn tonal block mb8" onclick="openSheet('settings')">Open Settings</button>`:''}
+    <button class="btn filled block mb8" onclick="${k==='unreadable'?"scanDraft.photos=[];scanDraft.status='pick';rcRender()":'rcRead()'}">${k==='unreadable'?'Retake photo':'Try again'}</button>
+    <button class="btn outline block" onclick="rcManual()">Enter it by hand (keeps the photo)</button>`;
+}
+function rcManual(){
+  const sd=scanDraft; scanDraft=null; openAdd();
+  if(sd && addDraft){ addDraft.receipts=sd.photos.slice(0,RECEIPT_MAX).map(p=>({id:p.id,url:p.url,isNew:true})); renderAddSheet(); }
+}
+// category NAMES across both spaces — an item keeps its name and resolves to that space's id when saved
+function rcSpaceCats(space){ const sp=space==='shared'?data.shared:data.personal; return sp?asArray(sp.categories).filter(c=>c.type==='expense'):[]; }
+function rcAllCatNames(){
+  const seen={}, out=[];
+  ['personal','shared'].forEach(s=>rcSpaceCats(s).forEach(c=>{ const k=String(c.name||'').trim().toLowerCase(); if(k&&!seen[k]){ seen[k]=1; out.push(String(c.name).trim()); } }));
+  return out;
+}
+function rcKey(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function rcPrompt(cats){
+  const mem=asArray(data.personal&&data.personal.scanMap).slice(-60).map(m=>`- ${m.name||m.key} → ${m.cat}`).join('\n');
+  return `You are reading a photo of a store or restaurant receipt for a budgeting app. Report ONLY what is printed. Do not calculate, round or invent amounts.
+
+Rules
+- If several photos are given they are parts of ONE long receipt, top to bottom; never repeat a line that shows in two photos. If a second, different receipt is visible, ignore it and read only the main one.
+- items: one entry per purchased line, in printed order. amount = the line's total as printed (for a quantity line like "2 @ $3.49" use the line total, not the unit price). Skip lines worth 0.00 (points, loyalty messages), payment or tender lines, change, and card details.
+- name: short and readable, Title Case, obvious abbreviations expanded, max 40 characters. raw: the line's text as printed.
+- taxFlag: the tax letter(s) printed beside the price, e.g. "H", "G", "GF", "T". Empty string if none. Ignore prefixes that aren't tax codes.
+- Discounts, coupons, instant savings and "TPD" lines: isDiscount=true with a negative amount. discountOf = the zero-based position in YOUR items array of the item it applies to. At Costco a discount line looks like "0000400673 / 2043007   6.00-": the number after the slash is the item number of the discounted product, so match it to that product's line. Use -1 when the discount is for the whole bill. Use -2 when you can't tell (for example "/ MULTIPLE").
+- A returned or refunded product is a normal item with a negative amount (isDiscount=false).
+- Bottle deposits, eco fees and bag fees are normal items; give them the same category as the product they belong to.
+- category: the best match from the allowed list for what the item IS, not the store it came from. Use "unsure" when nothing fits or you can't tell. confidence = "low" when you are guessing the category or a price was hard to read.
+- subtotal and total: as printed, null if not printed. total is the printed total BEFORE any tip.
+- taxes: every printed tax line with its amount. flag = the letter that tax uses to mark items when the receipt shows it (for example "H" for HST when taxed items carry an H), otherwise "".
+- paid: only when the receipt shows a final charged amount different from total (for example a written-in tip), otherwise null.
+- date: the purchase date as YYYY-MM-DD. These are Canadian receipts; a date like 11/26/26 is MM/DD/YY. null if not printed. Today is ${todayStr()}.
+- store: the store's everyday name, e.g. "Costco" or "T&T Supermarket".
+- notReceipt: true when the image is not a readable receipt.
+
+Allowed categories: ${cats.map(c=>JSON.stringify(c)).join(', ')}, "unsure"
+${mem?`\nThis person's past corrections (item → category). Follow them for the same or similar items:\n${mem}\n`:''}`;
+}
+function rcSchema(cats){
+  const S='STRING', N='NUMBER', B='BOOLEAN';
+  return { type:'OBJECT', required:['notReceipt','store','items','taxes'],
+    propertyOrdering:['notReceipt','store','date','items','subtotal','taxes','total','paid'],
+    properties:{
+      notReceipt:{type:B}, store:{type:S}, date:{type:S,nullable:true},
+      items:{ type:'ARRAY', items:{ type:'OBJECT',
+        required:['name','raw','amount','taxFlag','isDiscount','category','confidence'],
+        propertyOrdering:['raw','name','amount','taxFlag','isDiscount','discountOf','category','confidence'],
+        properties:{ raw:{type:S}, name:{type:S}, amount:{type:N}, taxFlag:{type:S}, isDiscount:{type:B},
+          discountOf:{type:'INTEGER',nullable:true}, category:{type:S,enum:cats.concat(['unsure'])}, confidence:{type:S,enum:['high','low']} } } },
+      subtotal:{type:N,nullable:true},
+      taxes:{ type:'ARRAY', items:{ type:'OBJECT', required:['label','flag','amount'], properties:{ label:{type:S}, flag:{type:S}, amount:{type:N} } } },
+      total:{type:N,nullable:true}, paid:{type:N,nullable:true} } };
+}
+async function rcRead(){
+  const sd=scanDraft; if(!sd||!sd.photos.length||sd.status==='reading') return;
+  sd.status='reading'; sd.err=null; rcRender();
+  lsSet(GEM_NOTE_LS,'1');
+  const cats=rcAllCatNames();
+  const body={ contents:[{ role:'user', parts:[{text:rcPrompt(cats)}].concat(sd.photos.map(p=>({inlineData:{mimeType:'image/jpeg', data:String(p.big||p.url).split(',')[1]}}))) }],
+    generationConfig:{ temperature:0, responseMimeType:'application/json', responseSchema:rcSchema(cats) } };
+  try{
+    let model=gemModel()||await gemPickModel(), j;
+    try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', body); }
+    catch(e){
+      if(e.kind!=='model') throw e;
+      model=await gemPickModel();                                // the saved model was retired — pick a current one, once
+      j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', body);
+    }
+    if(scanDraft!==sd) return;
+    const cand=asArray(j.candidates)[0];
+    const text=cand&&cand.content?asArray(cand.content.parts).map(p=>p.text||'').join(''):'';
+    let r=null; try{ r=JSON.parse(text); }catch(e){}
+    if(!r || r.notReceipt || !asArray(r.items).length) throw rcError('unreadable');
+    rcLoadResult(r, cats);
+    sd.status='review'; rcRender(); buzz(12);
+  }catch(e){
+    if(scanDraft!==sd) return;
+    console.warn('Nest scan', e&&e.kind, e&&e.message);
+    sd.err=e&&e.kind?e:rcError('other', e&&e.message); sd.status='error'; rcRender();
+  }
+}
+function rcNum(v){ const n=typeof v==='number'?v:parseFloat(v); return isFinite(n)?Math.round(n*100)/100:null; }
+function rcLoadResult(r, cats){
+  const sd=scanDraft;
+  const canon={}; cats.forEach(c=>canon[c.toLowerCase()]=c);
+  const mem={}; asArray(data.personal&&data.personal.scanMap).forEach(m=>{ if(m&&m.key&&canon[String(m.cat||'').toLowerCase()]) mem[m.key]=canon[String(m.cat).toLowerCase()]; });
+  sd.store=String(r.store||'').trim().slice(0,60);
+  const okDate=/^\d{4}-\d{2}-\d{2}$/.test(r.date||'') && !isNaN(new Date(r.date+'T12:00:00'));
+  sd.date=okDate?r.date:todayStr(); sd.dateRead=okDate;
+  const raw=asArray(r.items), ids=raw.map(()=>uid()+Math.random().toString(36).slice(2,5));
+  sd.items=raw.map((it,i)=>{
+    const isD=!!it.isDiscount, amt=rcNum(it.amount)||0;
+    let cat=canon[String(it.category||'').toLowerCase()]||'';
+    const learned=mem[rcKey(it.raw)]||mem[rcKey(it.name)];
+    const o={ id:ids[i], name:String(it.name||it.raw||'Item').trim().slice(0,60), raw:String(it.raw||'').slice(0,80), amount:isD?-Math.abs(amt):amt,
+      taxFlag:String(it.taxFlag||'').trim().toUpperCase().slice(0,6), isDiscount:isD, cat:learned||cat, guess:cat,
+      low:!learned && (it.confidence==='low' || !cat), dest:sd.home };
+    if(isD){ const d=it.discountOf; o.of = (Number.isInteger(d)&&d>=0&&d<raw.length&&!raw[d].isDiscount) ? ids[d] : (d===-1?'all':null); }
+    return o;
+  });
+  sd.taxes=asArray(r.taxes).map(t=>({label:String(t.label||'Tax').slice(0,24), flag:String(t.flag||'').trim().toUpperCase().slice(0,4), amount:rcNum(t.amount)||0})).filter(t=>t.amount);
+  sd.subtotal=rcNum(r.subtotal); sd.total=rcNum(r.total);
+  const paid=rcNum(r.paid); sd.paid=(paid!=null && sd.total!=null && paid>sd.total+0.005)?String(paid):'';
+  sd.open=null;
+}
+
+/* ---------- review ---------- */
+// Where an item is saved. Mine → my Personal; Shared → Shared with the chosen split;
+// partner's → Shared, owed 100% by them. If my partner paid, "Mine" becomes a Shared
+// entry I owe in full, so settle-up stays right.
+function rcPlan(dest){
+  const sd=scanDraft, me=user.uid, payer=(data.shared&&sd.paidBy)||me;
+  if(dest==='mine') return (payer===me||!data.shared) ? {space:'personal'} : {space:'shared', paidBy:payer, splitType:'forother'};
+  if(dest==='theirs') return {space:'shared', paidBy:payer, splitType:payer===me?'forother':'full'};
+  return {space:'shared', paidBy:payer, splitType:sd.splitType||'equal'};
+}
+function rcCatId(it){
+  const want=String(it.cat||'').toLowerCase(); if(!want) return 'unsure';
+  const c=rcSpaceCats(rcPlan(it.dest).space).find(c=>String(c.name||'').trim().toLowerCase()===want);
+  return c?c.id:'unsure';
+}
+function rcBuild(){
+  const sd=scanDraft, idx={}; sd.items.forEach((it,i)=>idx[it.id]=i);
+  const paid=parseFloat(sd.paid);
+  return rcCompute({ subtotal:sd.subtotal, taxes:sd.taxes, total:sd.total, paid:isFinite(paid)&&paid>0?paid:null,
+    items:sd.items.map(it=>({ name:it.name, amount:it.amount, taxFlag:it.taxFlag, isDiscount:it.isDiscount,
+      discountOf: it.isDiscount ? (it.of==='all'?'all':(it.of&&idx[it.of]!=null?idx[it.of]:'above')) : undefined,
+      categoryId: it.dest==='out'?'out':rcCatId(it), dest:it.dest })) });
+}
+function rcDestLabel(dest){
+  if(dest==='mine') return 'Mine'; if(dest==='shared') return 'Shared'; if(dest==='out') return 'Left out';
+  return esc(partnerDisplayName())+'’s';
+}
+function rcPlanText(dest){
+  const sd=scanDraft, p=rcPlan(dest), pn=esc(partnerDisplayName()), mePaid=p.paidBy===user.uid;
+  if(p.space==='personal') return 'Personal';
+  if(dest==='mine') return `Shared · you owe ${pn}`;
+  if(dest==='theirs') return mePaid?`Shared · ${pn} owes you`:`Shared · ${pn}’s own`;
+  if(p.splitType==='full') return `Shared · ${mePaid?'you cover':pn+' covers'} it all`;
+  if(p.splitType==='custompct') return `Shared · you ${Math.max(0,Math.min(100,parseFloat(sd.customPct)||0))}%`;
+  return 'Shared · 50 / 50';
+}
+function rcDateWarn(d){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')) return 'Pick the receipt’s date';
+  const days=Math.round((new Date(todayStr()+'T12:00:00')-new Date(d+'T12:00:00'))/864e5);
+  if(days<0) return 'This date is in the future — check it';
+  if(days>60) return 'This is more than 60 days ago — check the year';
+  return '';
+}
+function rcDests(){ const a=['mine']; if(data.shared){ a.push('shared'); if(rcHasPartner()) a.push('theirs'); } a.push('out'); return a; }
+function rcDestChips(cur, fn){
+  return rcDests().map(d=>`<button class="chip ${cur===d?'active':''}" onclick="${fn}'${d}')">${d==='out'?'Leave out':rcDestLabel(d)}</button>`).join('');
+}
+function rcCatChips(dest, curName, fn){
+  if(dest==='out') return '';
+  const cur=String(curName||'').toLowerCase(), seen={};
+  return `<div class="field"><label>Category</label><div class="chips">${rcSpaceCats(rcPlan(dest).space).map((c,i)=>{
+      const k=String(c.name||'').trim().toLowerCase(); if(seen[k]) return ''; seen[k]=1;
+      return `<button class="chip ${cur===k?'active':''}" onclick="${fn}${i})">${c.icon||'•'} ${esc(c.name)}</button>`; }).join('')}</div></div>`;
+}
+function rcTaxChips(it){
+  const sd=scanDraft, tx=sd.taxes; if(!tx.length) return '';
+  const R=sd._R, line=R&&R.lines.find(l=>sd.items[l.i]===it);
+  const flagged=tx.filter(t=>t.flag);
+  if(tx.length===1 || flagged.length<2)
+    return `<button class="chip ${line&&line.tax?'active':''}" onclick="rcToggleTax('${it.id}',-1)">${line&&line.tax?'✓ Taxed':'No tax'}</button>`;
+  return flagged.map(t=>{ const k=tx.indexOf(t), on=it.taxFlag.includes(t.flag);
+    return `<button class="chip ${on?'active':''}" onclick="rcToggleTax('${it.id}',${k})">${on?'✓ ':''}${esc(t.label)}</button>`; }).join('');
+}
+function rcReviewHTML(){
+  const sd=scanDraft, R=sd._R=rcBuild();
+  // group the engine's lines by destination + category (left-out last, "needs a category" first)
+  const groups=[], gmap={};
+  R.lines.forEach(l=>{ const key=l.dest==='out'?'out':l.dest+'|'+l.categoryId;
+    let g=gmap[key]; if(!g){ g=gmap[key]={key,dest:l.dest,categoryId:l.categoryId,lines:[],cents:0,tax:0}; groups.push(g); }
+    g.lines.push(l); g.cents+=l.net+l.tax+l.tip; g.tax+=l.tax; });
+  const rank=g=>g.dest==='out'?2:(g.categoryId==='unsure'?0:1);
+  groups.sort((a,b)=>rank(a)-rank(b));
+  const money=c=>(c<0?'−':'')+fmt(c/100);
+  const dw=rcDateWarn(sd.date);
+  let h=`<div class="grabber"></div>
+    <div class="between"><h2 style="margin:0">🧾 Review receipt</h2><button class="btn text" onclick="rcStartOver()">Start over</button></div>
+    <div class="row2 mt8">
+      <div class="field"><label>Store</label><input class="input" value="${esc(sd.store)}" oninput="scanDraft.store=this.value" placeholder="Required"></div>
+      <div class="field"><label>Date</label><input class="input" type="date" value="${esc(sd.date)}" onchange="scanDraft.date=this.value;rcRender()"></div>
+    </div>
+    ${dw?`<div class="sc-warn">⚠️ ${dw}</div>`:(sd.dateRead===false?`<div class="sc-warn">⚠️ No date found on the receipt — using today</div>`:'')}`;
+
+  const gap=R.unmatchedCents;
+  if(!R.hasTotal) h+=`<div class="sc-bar">No total found on the receipt — check the amounts below.</div>`;
+  else if(Math.abs(gap)<=2) h+=`<div class="sc-bar ok">✓ Matches the receipt total ${money(R.totalCents)}${Math.abs(R.subGapCents)>2?`<div class="sc-bsub">The printed subtotal reads ${money(R.subGapCents)} different, but items + tax add up.</div>`:''}</div>`;
+  else h+=`<div class="sc-bar bad">⚠️ Off by ${money(Math.abs(gap))} — the lines and tax come to ${money(R.totalCents-gap)}, the receipt says ${money(R.totalCents)}.
+      <div class="sc-bsub">Fix a price below, or <button class="sc-link" onclick="rcAddLine(${gap})">add the difference as its own line</button>.</div></div>`;
+
+  h+=`<div class="sub" style="margin:10px 0 6px">Tap an item to change where it goes, or a heading to move the whole group.</div>`;
+  groups.forEach(g=>{
+    const out=g.dest==='out', unsure=!out&&g.categoryId==='unsure';
+    const plan=out?null:rcPlan(g.dest), sp=plan?(plan.space==='shared'?data.shared:data.personal):null;
+    const c=(!out&&!unsure)?catById(sp,g.categoryId):null;
+    const gname=out?'Not saved':(unsure?'Needs a category':`${c&&c.icon?c.icon+' ':''}${esc(c?c.name:'?')}`);
+    const gk='g:'+g.key;
+    h+=`<div class="sc-grp${out?' out':''}${unsure?' unsure':''}">
+      <button class="sc-gh" onclick="rcOpen('${gk}')">
+        <span class="sc-dest d-${g.dest}">${rcDestLabel(g.dest)}</span>
+        <span class="sc-gn">${gname}</span>
+        <span class="sc-gt">${money(g.cents)}</span>
+      </button>`;
+    if(sd.open===gk){
+      h+=`<div class="sc-ed"><div class="field"><label>Move all ${g.lines.length} item${g.lines.length>1?'s':''} to</label><div class="chips">${rcDestChips(g.dest, `rcGroupDest('${g.key}',`)}</div></div>
+        ${rcCatChips(g.dest, c?c.name:'', `rcGroupCat('${g.key}',`)}</div>`;
+    }
+    g.lines.forEach(l=>{
+      const it=sd.items[l.i], ik='i:'+it.id, disc=l.net!==l.gross;
+      h+=`<div class="sc-it" onclick="rcOpen('${ik}')">
+          <span class="sc-in">${esc(it.name||'Item')}${l.tax?`<i class="sc-tax">${esc(l.taxFlag||'tax')}</i>`:''}${(it.low||l.check)?'<i class="sc-chk">check</i>':''}</span>
+          <span class="sc-ip">${disc?`<s>${money(l.gross)}</s> `:''}${money(l.net)}</span>
+        </div>`;
+      if(sd.open===ik){
+        h+=`<div class="sc-ed">
+          <div class="row2"><div class="field"><label>Item</label><input class="input" value="${esc(it.name)}" oninput="rcItem('${it.id}').name=this.value"></div>
+            <div class="field"><label>Price (before tax)</label><input class="input" type="number" step="0.01" inputmode="decimal" value="${it.amount}" onchange="rcSetAmt('${it.id}',this.value)"></div></div>
+          ${disc?`<div class="sub mb8">Includes ${money(l.net-l.gross)} of discounts${l.check?' — Nest guessed which item it belongs to':''}.</div>`:''}
+          <div class="field"><label>Goes to</label><div class="chips">${rcDestChips(it.dest, `rcSetDest('${it.id}',`)}</div></div>
+          ${rcCatChips(it.dest, it.cat, `rcSetCat('${it.id}',`)}
+          <div class="between"><div class="chips">${rcTaxChips(it)}</div><button class="btn text" style="color:var(--error)" onclick="rcRemove('${it.id}')">Remove line</button></div>
+        </div>`;
+      }
+    });
+    if(!out && (g.tax||g.lines.some(l=>l.tip))) h+=`<div class="sc-gsub">includes ${money(g.tax)} tax${g.lines.some(l=>l.tip)?' and '+money(g.lines.reduce((a,l)=>a+l.tip,0))+' tip':''}</div>`;
+    h+=`</div>`;
+  });
+  h+=`<button class="btn text" onclick="rcAddLine(0)">＋ Add a missing line</button>`;
+
+  // printed totals — editable in case a number was misread
+  h+=`<div class="sc-tot"><div class="sc-toth">From the receipt</div>
+    ${R.billDiscCents?`<div class="sc-tr"><span>Whole-bill discount (spread over all items)</span><b>${money(R.billDiscCents)}</b></div>`:''}
+    <div class="sc-tr"><span>Subtotal</span><input class="input" type="number" step="0.01" inputmode="decimal" value="${sd.subtotal==null?'':sd.subtotal}" placeholder="—" onchange="rcSetTotal('subtotal',this.value)"></div>
+    ${sd.taxes.map((t,k)=>`<div class="sc-tr"><span>${esc(t.label)}${t.flag?` <i class="sc-tax">${esc(t.flag)}</i>`:''}</span><input class="input" type="number" step="0.01" inputmode="decimal" value="${t.amount}" onchange="rcSetTax(${k},this.value)"></div>`).join('')}
+    ${sd.taxes.length?'':`<div class="sc-tr"><span>Tax</span><button class="sc-link" onclick="scanDraft.taxes.push({label:'Tax',flag:'',amount:0.01});rcRender()">add a tax line</button></div>`}
+    <div class="sc-tr"><span><b>Total</b></span><input class="input" type="number" step="0.01" inputmode="decimal" value="${sd.total==null?'':sd.total}" placeholder="—" onchange="rcSetTotal('total',this.value)"></div>
+    <div class="sc-tr"><span>Amount paid <span class="muted">(optional, with tip)</span></span><input class="input" type="number" step="0.01" inputmode="decimal" value="${esc(sd.paid)}" placeholder="${R.hasTotal?(R.totalCents/100).toFixed(2):'—'}" onchange="scanDraft.paid=this.value;rcRender()"></div>
+    ${R.tipCents?`<div class="sub">Tip of ${money(R.tipCents)} is spread across the entries by size.</div>`:''}
+  </div>`;
+
+  const kept=R.entries, usesShared=kept.some(e=>rcPlan(e.dest).space==='shared') || (data.shared&&sd.paidBy!==user.uid);
+  if(data.shared && rcHasPartner()){
+    const mem=Object.entries(data.shared.members||{});
+    h+=`<div class="field"><label>Who paid?</label><div class="chips">${mem.map(([u,m])=>`<button class="chip ${sd.paidBy===u?'active':''}" onclick="scanDraft.paidBy='${u}';rcRender()">${u===user.uid?'You':esc(m.name||'?')}</button>`).join('')}</div>
+      ${sd.paidBy!==user.uid?`<div class="sub mt8">${esc(partnerDisplayName())} paid, so your own items save in Shared as owed by you.</div>`:''}</div>`;
+    if(kept.some(e=>e.dest==='shared')){
+      h+=`<div class="field"><label>Split for the Shared items</label><div class="chips">
+        <button class="chip ${sd.splitType==='equal'?'active':''}" onclick="scanDraft.splitType='equal';rcRender()">50 / 50</button>
+        <button class="chip ${sd.splitType==='full'?'active':''}" onclick="scanDraft.splitType='full';rcRender()">Payer covers all</button>
+        <button class="chip ${sd.splitType==='custompct'?'active':''}" onclick="scanDraft.splitType='custompct';rcRender()">Custom %</button></div>
+        ${sd.splitType==='custompct'?`<div class="flex mt8"><span class="muted">Your share %</span><input class="input" style="max-width:110px" type="number" inputmode="decimal" min="0" max="100" value="${esc(sd.customPct)}" placeholder="e.g. 60" onchange="scanDraft.customPct=this.value;rcRender()"></div>`:''}</div>`;
+    }
+  }
+
+  // what will be saved
+  const real=kept.filter(e=>e.categoryId!=='unsure');
+  h+=`<div class="sc-sum"><div class="sc-toth">Will be saved</div>
+    ${real.map(e=>{ const p=rcPlan(e.dest), sp=p.space==='shared'?data.shared:data.personal, c=catById(sp,e.categoryId);
+      return `<div class="sc-tr"><span>${c&&c.icon?c.icon+' ':''}${esc(c?c.name:'?')} <span class="muted">· ${rcPlanText(e.dest)}</span></span><b>${money(e.cents)}</b></div>`; }).join('')||'<div class="sub">Nothing yet.</div>'}
+    ${R.leftOutCents?`<div class="sc-tr muted"><span>Left out</span><span>${money(R.leftOutCents)}</span></div>`:''}
+  </div>`;
+  const nUns=R.lines.filter(l=>l.dest!=='out'&&l.categoryId==='unsure').length;
+  h+=`<button class="btn filled block" onclick="rcSave()">${nUns?`Pick a category for ${nUns} item${nUns>1?'s':''}`:(kept.length?`Save ${kept.length} entr${kept.length>1?'ies':'y'} · ${money(R.savedCents)}`:'Nothing to save')}</button>`;
+  return h;
+}
+function rcItem(id){ return scanDraft.items.find(x=>x.id===id)||{}; }
+function rcOpen(k){ scanDraft.open=scanDraft.open===k?null:k; rcRender(); }
+function rcStartOver(){ if(!confirm('Throw away this scan and start again?')) return; scanDraft=null; openScan(); }
+function rcSetAmt(id,v){ const n=rcNum(v); if(n==null){ toast('Enter a price'); return; } rcItem(id).amount=n; rcRender(); }
+function rcSetDest(id,dest){ rcItem(id).dest=dest; rcRender(); }
+function rcSetCat(id,i){ const it=rcItem(id), c=rcSpaceCats(rcPlan(it.dest).space)[i]; if(!c) return; it.cat=String(c.name).trim(); it.low=false; scanDraft.open=null; rcRender(); }
+function rcGroupItems(key){
+  const sd=scanDraft, R=sd._R||rcBuild();
+  return R.lines.filter(l=>(l.dest==='out'?'out':l.dest+'|'+l.categoryId)===key).map(l=>sd.items[l.i]);
+}
+function rcGroupDest(key,dest){ rcGroupItems(key).forEach(it=>it.dest=dest); scanDraft.open=null; rcRender(); }
+function rcGroupCat(key,i){
+  const items=rcGroupItems(key); if(!items.length) return;
+  const c=rcSpaceCats(rcPlan(items[0].dest).space)[i]; if(!c) return;
+  items.forEach(it=>{ it.cat=String(c.name).trim(); it.low=false; }); scanDraft.open=null; rcRender();
+}
+function rcToggleTax(id,k){
+  const sd=scanDraft, it=rcItem(id);
+  if(k>=0){ const f=sd.taxes[k].flag; it.taxFlag=it.taxFlag.includes(f)?it.taxFlag.split(f).join('').trim():(it.taxFlag+f); rcRender(); return; }
+  const real=sd.items.filter(x=>!x.isDiscount);
+  const def=(sd.taxes[0]&&sd.taxes[0].flag)||(real.find(x=>x.taxFlag)||{}).taxFlag||'T';
+  if(!real.some(x=>x.taxFlag)) real.forEach(x=>x.taxFlag=def);   // receipt printed no flags: everything was sharing the tax
+  it.taxFlag=it.taxFlag?'':def;
+  rcRender();
+}
+function rcRemove(id){
+  const sd=scanDraft; sd.items=sd.items.filter(x=>x.id!==id && !(x.isDiscount&&x.of===id)); sd.open=null; rcRender();
+}
+function rcAddLine(cents){
+  const sd=scanDraft, it={ id:uid(), name:cents?'Unmatched amount':'New item', raw:'', amount:(cents||0)/100, taxFlag:'', isDiscount:false, cat:'', guess:'', low:false, dest:sd.home, added:true };
+  sd.items.push(it); sd.open='i:'+it.id; rcRender();
+}
+function rcSetTotal(f,v){ scanDraft[f]=String(v).trim()===''?null:rcNum(v); rcRender(); }
+function rcSetTax(k,v){ const n=rcNum(v); if(!n) scanDraft.taxes.splice(k,1); else scanDraft.taxes[k].amount=n; rcRender(); }
+function rcNote(names){
+  const seen={}, out=[]; names.forEach(n=>{ n=String(n||'').trim(); if(!n) return; const k=n.toLowerCase(); if(seen[k]){ seen[k].n++; } else { seen[k]={name:n,n:1}; out.push(seen[k]); } });
+  let s=out.map(o=>o.n>1?`${o.name} ×${o.n}`:o.name).join(', ');
+  return s.length>140 ? s.slice(0,137).replace(/,?\s*[^,]*$/,'')+'…' : s;
+}
+function rcSave(){
+  const sd=scanDraft; if(!sd||sd._saving) return;
+  const R=rcBuild();
+  const vendor=(sd.store||'').trim();
+  if(!R.entries.length){ toast('Nothing to save — every item is left out'); return; }
+  if(R.entries.some(e=>e.categoryId==='unsure')){ toast('Pick a category for the items under “Needs a category”'); return; }
+  if(!vendor){ toast('Add the store name'); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(sd.date||'')){ toast('Pick the receipt’s date'); return; }
+  if(R.entries.some(e=>e.cents<=0)){ toast('One group comes to $0 or less — move its items or leave them out'); return; }
+  if(R.hasTotal && Math.abs(R.unmatchedCents)>2 && !confirm(`The lines don’t add up to the receipt total (off by ${fmt(Math.abs(R.unmatchedCents)/100)}). Save anyway?`)) return;
+  sd._saving=true;
+  const scanId=uid(), now=Date.now(), photos=sd.photos.slice(0,RECEIPT_MAX).map(p=>({id:p.id, url:p.url}));
+  const touched={};
+  R.entries.forEach((e,k)=>{
+    const plan=rcPlan(e.dest), sp=plan.space==='shared'?data.shared:data.personal, amt=e.cents/100;
+    const t={ id:uid()+k, date:sd.date, amount:amt, categoryId:e.categoryId, vendor, note:rcNote(e.items), type:'expense', at:now+k, scanId };
+    if(photos.length){ t.receipts=photos.map(p=>p.id); writeReceipts(plan.space, t.id, photos, []); }   // the photo shows on every entry
+    if(plan.space==='shared'){ t.paidBy=plan.paidBy; t.split=computeSplit(sp, amt, plan.paidBy, plan.splitType, '', sd.customPct); }
+    sp.transactions=asArray(sp.transactions); sp.transactions.push(t);
+    const g=touched[plan.space]=touched[plan.space]||{n:0,cents:0}; g.n++; g.cents+=e.cents;
+    if(k===0) _flashTxId=t.id;
+  });
+  // remember corrections (item → category) so the next scan gets them right
+  const fixes=sd.items.filter(it=>!it.isDiscount && !it.added && it.dest!=='out' && it.cat && it.cat!==it.guess && rcKey(it.raw||it.name));
+  if(fixes.length){
+    let map=asArray(data.personal.scanMap);
+    fixes.forEach(it=>{ const key=rcKey(it.raw||it.name); map=map.filter(m=>m.key!==key); map.push({key, name:(it.raw||it.name).slice(0,60), cat:it.cat}); });
+    data.personal.scanMap=map.slice(-500);
+    touched.personal=touched.personal||{n:0,cents:0};
+  }
+  Object.keys(touched).forEach(s=>{ const g=touched[s];
+    if(g.n) logActivity(s,'🧾','Scanned a receipt', `${vendor} · ${g.n} entr${g.n>1?'ies':'y'} · ${fmt(g.cents/100)}`);
+    saveSpace(s); });
+  const n=R.entries.length;
+  scanDraft=null; closeSheet(); render(); buzz(15);
+  toast(`Saved ${n} entr${n>1?'ies':'y'} from ${vendor}`);
+}
+// "Part of a receipt" line on an entry that came from a scan
+function scanChipHTML(d){
+  if(!d.scanId) return '';
+  let n=0; [data.personal,data.shared].forEach(sp=>{ if(sp) n+=asArray(sp.transactions).filter(t=>t.scanId===d.scanId).length; });
+  return `<div class="sc-part">🧾 From a scanned ${esc(d.vendor||'')} receipt${n>1?` · one of ${n} entries`:''}</div>`;
+}
+
 function compressImage(file){
   return new Promise((resolve, reject)=>{
     const url=URL.createObjectURL(file);
@@ -4298,6 +5008,7 @@ function sheetSettings(){
     <div class="sub mb8">${nc?`${nc} card${nc>1?'s':''} — reminders show on Home a week before, the day before and on the day each one is due.`:'Add your cards to get due-date reminders.'}</div>
     <button class="btn outline block" onclick="openCards()">${nc?'Manage credit cards':'＋ Add credit cards'}</button>
   </div>`;}
+  h+=gemSettingsCardHTML();
   h+=`<div class="card" style="box-shadow:none;background:var(--surface-container)">
     <h3>Help</h3>
     <button class="btn outline block" onclick="openTutorial()">🎓 Replay the tour</button>
