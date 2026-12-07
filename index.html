@@ -792,9 +792,9 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 32;
+const APP_VERSION = 33;
 const PATCH_NOTES = [
-  { v:32, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
+  { v:33, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
     'New: Scan a receipt. Tap 🧾 Scan a receipt at the top of Add expense, snap the receipt (up to 3 photos for a long one) and Nest splits it into one entry per category, with tax already worked in.',
     'On the review screen, tap any item to send it to Mine, Shared, your partner’s, or leave it out. Tap a heading to move a whole group at once. A green bar means everything matches the receipt total.',
     'Sales tax is shared out only across the items that were actually taxed, and discounts come off the item they belong to. Add the amount you paid to spread a tip too.',
@@ -4173,13 +4173,24 @@ async function gemFetch(path, body, key){
     if(res.status===429) throw rcError('busy',msg);
     if(res.status===401||res.status===403||(res.status===400&&/api key/i.test(msg))) throw rcError('key',msg);
     if(res.status===404) throw rcError('model',msg);
-    if(res.status>=500) throw rcError('busy',msg);
+    if(res.status>=500) throw rcError('overloaded',msg);
     throw rcError('other',msg);
   }
   return j||{};
 }
 // Ask Google which models this key can use and pick the newest plain "flash" one,
 // so Nest keeps working when Google retires a model name.
+async function gemFlashModels(key){
+  let names=[], tok='';
+  for(let page=0;page<5;page++){
+    const j=await gemFetch('models?pageSize=200'+(tok?'&pageToken='+encodeURIComponent(tok):''), null, key);
+    asArray(j.models).forEach(m=>{ if(asArray(m.supportedGenerationMethods).includes('generateContent')) names.push(String(m.name||'').replace(/^models\//,'')); });
+    tok=j.nextPageToken||''; if(!tok) break;
+  }
+  const ver=n=>{ const m=n.match(/^gemini-(\d+(?:\.\d+)?)-/); return m?parseFloat(m[1]):0; };
+  return names.filter(n=>/^gemini-.*flash/.test(n) && !/image|tts|live|audio|native|exp|robot|computer|thinking/.test(n))
+    .sort((a,b)=>(/preview/.test(a)-/preview/.test(b))||(/lite/.test(a)-/lite/.test(b))||ver(b)-ver(a));
+}
 async function gemPickModel(key){
   let names=[], tok='';
   for(let page=0;page<5;page++){
@@ -4202,6 +4213,7 @@ function gemErrText(e){
   if(k==='key') return 'Your Gemini key didn’t work. Check it in Settings → Receipt scanning.';
   if(k==='busy'){ const g=(e&&e.message&&e.message!=='busy'&&!/^HTTP /.test(e.message))?String(e.message).split(String.fromCharCode(10))[0].trim().slice(0,160):'';
     return 'Gemini is busy or you’ve hit the free limit. Try again in a minute.'+(g?' (Google says: '+g+')':''); }
+  if(k==='overloaded') return 'Google’s Gemini servers are overloaded right now. This isn’t your limit. Nest retried'+(e&&e.tried&&e.tried.length>1?' '+e.tried.length+' models':'')+'; try again in a few minutes, or enter it by hand.';
   if(k==='model') return 'That Gemini model isn’t available. Tap Test key in Settings to pick a current one.';
   if(k==='unreadable') return 'Couldn’t read this receipt. Retake the photo in good light, or enter it by hand.';
   return 'Something went wrong reading the receipt'+(e&&e.message?' ('+String(e.message).slice(0,140)+')':'')+'.';
@@ -4248,7 +4260,7 @@ async function gemUseKey(v, thenScan){
     if(thenScan) openScan(thenScan); else openSheet('settings');
   }catch(e){
     lsDel(GEM_MODEL_LS);
-    if(e&&e.kind==='busy'){                                     // Google knows the key, it's just rate-limiting a brand-new key
+    if(e&&(e.kind==='busy'||e.kind==='overloaded')){                                     // Google knows the key, it's just rate-limiting a brand-new key
       lsSet(GEM_KEY_LS, v);
       buzz(15); toast('✅ Key saved. Google is warming it up, so give it a minute before your first scan');
       if(thenScan) openScan(thenScan); else openSheet('settings');
@@ -4368,7 +4380,7 @@ function rcPickHTML(){
 }
 function rcReadingHTML(){
   return `<div class="grabber"></div><div class="sc-reading"><div class="sc-spin"></div>
-    <h2 style="margin:14px 0 4px">Reading receipt…</h2><div class="sub">Usually 5–15 seconds</div></div>`;
+    <h2 style="margin:14px 0 4px">Reading receipt…</h2><div class="sub">${esc((scanDraft&&scanDraft.retryNote)||'Usually 5–15 seconds')}</div></div>`;
 }
 function rcErrorHTML(){
   const sd=scanDraft, k=sd.err&&sd.err.kind;
@@ -4436,21 +4448,32 @@ async function rcRead(){
   const body={ contents:[{ role:'user', parts:[{text:rcPrompt(cats)}].concat(sd.photos.map(p=>({inlineData:{mimeType:'image/jpeg', data:String(p.big||p.url).split(',')[1]}}))) }],
     generationConfig:{ temperature:0, responseMimeType:'application/json', responseSchema:rcSchema(cats) } };
   try{
-    let model=gemModel()||GEM_FALLBACK_MODEL, j;
-    try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', body); }
-    catch(e){
-      if(e.kind!=='model' && e.kind!=='busy') throw e;
-      let picked='';
-      if(e.kind==='model'){ try{ picked=await gemPickModel(); }catch(e2){} }   // saved model retired: pick a current one
-      // then other free Flash models, in case this one has no free quota on this key
-      const tries=[picked].concat(GEM_ALT_MODELS).filter((n,i,a)=>n && n!==model && a.indexOf(n)===i);
-      let last=e;
-      for(const alt of tries){
-        try{ j=await gemFetch('models/'+encodeURIComponent(alt)+':generateContent', body); lsSet(GEM_MODEL_LS, alt); model=alt; last=null; break; }
-        catch(e3){ if(e3.kind!=='model' && e3.kind!=='busy') throw e3; last=(last&&last.kind==='busy')?last:e3; }
+    const first=gemModel()||GEM_FALLBACK_MODEL;
+    let j=null, last=null, tried=[], listed=null, attempts=0;
+    const queue=[first];
+    const more=async()=>{ if(listed) return; listed=[]; try{ listed=await gemFlashModels(); }catch(e){}
+      listed.concat(GEM_ALT_MODELS).forEach(n=>{ if(n && !queue.includes(n)) queue.push(n); }); };
+    for(let qi=0; qi<queue.length && attempts<8; qi++){
+      const model=queue[qi]; tried.push(model);
+      for(let rep=0; rep<3 && attempts<8; rep++){
+        attempts++;
+        try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', body); if(model!==gemModel()) lsSet(GEM_MODEL_LS, model); last=null; break; }
+        catch(e){
+          if(!['overloaded','busy','model'].includes(e.kind)) throw e;
+          if(!last || last.kind==='model' || (e.kind==='overloaded' && last.kind==='busy')) last=e;
+          if(e.kind!=='overloaded' || rep===2) break;                 // overloaded: wait and retry the same model
+          if(scanDraft!==sd) return;
+          sd.retryNote='Gemini is busy, retrying…'; rcRender();
+          await new Promise(r=>setTimeout(r, rep===0?2500:6000));
+        }
       }
-      if(last) throw last;
+      if(j) break;
+      if(scanDraft!==sd) return;
+      await more();
+      sd.retryNote='Trying another Gemini model…'; rcRender();
     }
+    sd.retryNote='';
+    if(!j){ if(last) last.tried=tried; throw last||rcError('overloaded'); }
     if(scanDraft!==sd) return;
     const cand=asArray(j.candidates)[0];
     const text=cand&&cand.content?asArray(cand.content.parts).map(p=>p.text||'').join(''):'';
