@@ -792,9 +792,9 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 31;
+const APP_VERSION = 32;
 const PATCH_NOTES = [
-  { v:31, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
+  { v:32, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
     'New: Scan a receipt. Tap 🧾 Scan a receipt at the top of Add expense, snap the receipt (up to 3 photos for a long one) and Nest splits it into one entry per category, with tax already worked in.',
     'On the review screen, tap any item to send it to Mine, Shared, your partner’s, or leave it out. Tap a heading to move a whole group at once. A green bar means everything matches the receipt total.',
     'Sales tax is shared out only across the items that were actually taxed, and discounts come off the item they belong to. Add the amount you paid to spread a tip too.',
@@ -4153,6 +4153,7 @@ function rcCompute(scan){
 const GEM_KEY_LS='nest_geminiKey', GEM_MODEL_LS='nest_geminiModel', GEM_NOTE_LS='nest_scanNoteSeen';
 const GEM_BASE='https://generativelanguage.googleapis.com/v1beta/';
 const GEM_FALLBACK_MODEL='gemini-2.5-flash';
+const GEM_ALT_MODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-lite-latest'];
 function gemKey(){ return (lsGet(GEM_KEY_LS)||'').trim(); }
 function gemModel(){ return (lsGet(GEM_MODEL_LS)||'').trim(); }
 function rcError(kind,msg){ const e=new Error(msg||kind); e.kind=kind; return e; }
@@ -4199,7 +4200,8 @@ function gemErrText(e){
   if(k==='offline') return 'Scanning needs internet. Check your connection and try again.';
   if(k==='timeout') return 'Gemini took too long to answer. Try again.';
   if(k==='key') return 'Your Gemini key didn’t work. Check it in Settings → Receipt scanning.';
-  if(k==='busy') return 'Gemini is busy or you’ve hit the free limit. Try again in a minute.';
+  if(k==='busy'){ const g=(e&&e.message&&e.message!=='busy'&&!/^HTTP /.test(e.message))?String(e.message).split(String.fromCharCode(10))[0].trim().slice(0,160):'';
+    return 'Gemini is busy or you’ve hit the free limit. Try again in a minute.'+(g?' (Google says: '+g+')':''); }
   if(k==='model') return 'That Gemini model isn’t available. Tap Test key in Settings to pick a current one.';
   if(k==='unreadable') return 'Couldn’t read this receipt. Retake the photo in good light, or enter it by hand.';
   return 'Something went wrong reading the receipt'+(e&&e.message?' ('+String(e.message).slice(0,140)+')':'')+'.';
@@ -4246,6 +4248,12 @@ async function gemUseKey(v, thenScan){
     if(thenScan) openScan(thenScan); else openSheet('settings');
   }catch(e){
     lsDel(GEM_MODEL_LS);
+    if(e&&e.kind==='busy'){                                     // Google knows the key, it's just rate-limiting a brand-new key
+      lsSet(GEM_KEY_LS, v);
+      buzz(15); toast('✅ Key saved. Google is warming it up, so give it a minute before your first scan');
+      if(thenScan) openScan(thenScan); else openSheet('settings');
+      return;
+    }
     if(m) m.innerHTML='⚠️ '+(e&&e.kind==='key'?'Google didn’t accept that key. Copy it again from step 1 and paste it.':esc(gemErrText(e)));
   }finally{ _gemUsing=false; }
 }
@@ -4428,12 +4436,20 @@ async function rcRead(){
   const body={ contents:[{ role:'user', parts:[{text:rcPrompt(cats)}].concat(sd.photos.map(p=>({inlineData:{mimeType:'image/jpeg', data:String(p.big||p.url).split(',')[1]}}))) }],
     generationConfig:{ temperature:0, responseMimeType:'application/json', responseSchema:rcSchema(cats) } };
   try{
-    let model=gemModel()||await gemPickModel(), j;
+    let model=gemModel()||GEM_FALLBACK_MODEL, j;
     try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', body); }
     catch(e){
-      if(e.kind!=='model') throw e;
-      model=await gemPickModel();                                // the saved model was retired — pick a current one, once
-      j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', body);
+      if(e.kind!=='model' && e.kind!=='busy') throw e;
+      let picked='';
+      if(e.kind==='model'){ try{ picked=await gemPickModel(); }catch(e2){} }   // saved model retired: pick a current one
+      // then other free Flash models, in case this one has no free quota on this key
+      const tries=[picked].concat(GEM_ALT_MODELS).filter((n,i,a)=>n && n!==model && a.indexOf(n)===i);
+      let last=e;
+      for(const alt of tries){
+        try{ j=await gemFetch('models/'+encodeURIComponent(alt)+':generateContent', body); lsSet(GEM_MODEL_LS, alt); model=alt; last=null; break; }
+        catch(e3){ if(e3.kind!=='model' && e3.kind!=='busy') throw e3; last=(last&&last.kind==='busy')?last:e3; }
+      }
+      if(last) throw last;
     }
     if(scanDraft!==sd) return;
     const cand=asArray(j.candidates)[0];
