@@ -792,9 +792,9 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 30;
+const APP_VERSION = 31;
 const PATCH_NOTES = [
-  { v:30, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
+  { v:31, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
     'New: Scan a receipt. Tap 🧾 Scan a receipt at the top of Add expense, snap the receipt (up to 3 photos for a long one) and Nest splits it into one entry per category, with tax already worked in.',
     'On the review screen, tap any item to send it to Mine, Shared, your partner’s, or leave it out. Tap a heading to move a whole group at once. A green bar means everything matches the receipt total.',
     'Sales tax is shared out only across the items that were actually taxed, and discounts come off the item they belong to. Add the amount you paid to spread a tip too.',
@@ -4220,7 +4220,7 @@ function gemStepsHTML(thenScan){
         <div class="sub mt8" id="gemKeyMsg">Free. No card needed. The key stays on this phone only.</div></div></div>
     </div>`;
 }
-function gemLooksLikeKey(v){ return /^AIza[0-9A-Za-z_\-]{30,}$/.test(v); }
+function gemLooksLikeKey(v){ return /^[0-9A-Za-z_.\-]{30,}$/.test(v); } // new keys start AQ., older AIza; Google decides
 function gemKeyTyped(el, thenScan){
   const v=(el.value||'').replace(/\s+/g,'');
   if(gemLooksLikeKey(v)) gemUseKey(v, thenScan);
@@ -4232,7 +4232,7 @@ async function gemPasteKey(thenScan){
   if(gemLooksLikeKey(v)){ if(el) el.value=v; gemUseKey(v, thenScan); return; }
   if(el) el.focus();
   const m=document.getElementById('gemKeyMsg');
-  if(m) m.innerHTML = v ? '⚠️ What’s copied doesn’t look like a Gemini key (they start with <b>AIza</b>). Copy it again from step 1.'
+  if(m) m.innerHTML = v ? '⚠️ What’s copied doesn’t look like a Gemini key (they start with <b>AQ</b> or <b>AIza</b>). Copy it again from step 1.'
                         : 'Couldn’t read the clipboard. Long-press the box above and tap <b>Paste</b>.';
 }
 let _gemUsing=false;
