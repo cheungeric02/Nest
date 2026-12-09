@@ -414,6 +414,10 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .chip.active{background:var(--primary-container);color:var(--on-primary-container);border-color:var(--primary)}
 .chip.chip-add{background:transparent;color:var(--primary);border:1.5px dashed var(--primary);font-weight:700}
 .chip.small{padding:6px 12px;font-size:.82rem}
+.vsugg-row{margin-top:6px}
+.vsugg-row:empty{display:none}
+.chip.vsugg{font-size:.85em;padding:4px 10px}
+#catAutoHint:empty{display:none}
 
 /* forms */
 .field{margin-bottom:14px}
@@ -792,8 +796,14 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 33;
+const APP_VERSION = 34;
 const PATCH_NOTES = [
+  { v:34, ver:'3.1', date:'2026-12-09', title:'Smart categories', notes:[
+    'Type a store you’ve used before and Nest picks the category you used there last time. It works for Personal and Shared, and for income sources too.',
+    'As you type, your past stores show up as chips. Tap one to fill it in, along with its category.',
+    'The Store box now sits above the categories, so you type the store first and the category picks itself. Tap a different category any time and Nest leaves your choice alone.',
+    'A small ✨ line under the categories shows when one was picked for you. Scanned receipts don’t count towards it, since one receipt can cover several categories.'
+  ]},
   { v:33, ver:'3.0', date:'2026-12-06', title:'Receipt scanning', notes:[
     'New: Scan a receipt. Tap 🧾 Scan a receipt at the top of Add expense, snap the receipt (up to 3 photos for a long one) and Nest splits it into one entry per category, with tax already worked in.',
     'On the review screen, tap any item to send it to Mine, Shared, your partner’s, or leave it out. Tap a heading to move a whole group at once. A green bar means everything matches the receipt total.',
@@ -3130,7 +3140,7 @@ function defaultAddDate(){
 function openAdd(){
   let space=activeSpace;
   if(space==='shared' && !data.shared) space='personal';
-  addDraft={id:null, space, amount:'', type:'expense', categoryId:null, date:defaultAddDate(), vendor:'', note:'',
+  addDraft={id:null, space, amount:'', type:'expense', categoryId:null, catAuto:false, date:defaultAddDate(), vendor:'', note:'',
             paidBy:user.uid, splitType:'equal', customMine:'', customPct:'', repeat:'none', receipts:[], rcptRemoved:[]};
   renderAddSheet();
 }
@@ -3209,10 +3219,11 @@ function renderAddSheet(){
         .map(k=>{ const cls='÷×−+%'.includes(k)?' op':'()C⌫'.includes(k)?' fn':''; return `<div class="key${cls}" onclick="keyPress('${k}')">${k}</div>`; }).join('')}
       <div class="key eq" onclick="keyPress('=')">=</div>
     </div>
+    <div class="field"><label>${d.type==='income'?'Source':'Store / Vendor'+(isRec?'':' *')}</label><input class="input" id="vendorIn" value="${esc(d.vendor)}" oninput="${isFresh?'onVendorInput(this.value)':'addDraft.vendor=this.value'}" placeholder="${d.type==='income'?'Optional':'Required'}"><div id="vendorSugg" class="chips vsugg-row"></div></div>
     <div class="field"><label>Category</label><div class="chips">
-      ${cats.map(c=>`<button class="chip ${d.categoryId===c.id?'active':''}" onclick="setDraftCat('${c.id}')">${c.icon||'•'} ${c.name}</button>`).join('')}
+      ${cats.map(c=>`<button class="chip ${d.categoryId===c.id?'active':''}" data-cat="${c.id}" onclick="setDraftCat('${c.id}')">${c.icon||'•'} ${c.name}</button>`).join('')}
       <button class="chip chip-add" onclick="openInlineAddCat()">＋ New</button>
-    </div></div>`;
+    </div><div class="sub mt8" id="catAutoHint">${isFresh?catAutoHintHTML():''}</div></div>`;
 
   if(shared && d.type==='expense'){
     html+=`<div class="field"><label>Who paid?</label><div class="chips">
@@ -3231,10 +3242,7 @@ function renderAddSheet(){
     </div>`;
   }
 
-  html+=`<div class="row2">
-      <div class="field"><label>${isRec?'Starts on':(isEdit?'Date':(d.repeat==='none'?'Date':'Starts on'))}</label><input class="input" type="date" value="${d.date}" onchange="addDraft.date=this.value"></div>
-      <div class="field"><label>${d.type==='income'?'Source':'Store / Vendor'+(isRec?'':' *')}</label><input class="input" value="${d.vendor}" oninput="addDraft.vendor=this.value" placeholder="${d.type==='income'?'Optional':'Required'}"></div>
-    </div>`;
+  html+=`<div class="field"><label>${isRec?'Starts on':(isEdit?'Date':(d.repeat==='none'?'Date':'Starts on'))}</label><input class="input" type="date" value="${d.date}" onchange="addDraft.date=this.value"></div>`;
   if(isRec){
     html+=`<div class="field"><label>🔁 Repeat</label><div class="chips">
       ${[['weekly','Weekly'],['biweekly','Every 2 weeks'],['monthly','Monthly'],['yearly','Yearly']].map(([k,lbl])=>`<button class="chip ${d.repeat===k?'active':''}" onclick="setRepeat('${k}')">${lbl}</button>`).join('')}
@@ -3249,17 +3257,110 @@ function renderAddSheet(){
   }
   html+=`<div class="field"><label>Note</label><input class="input" value="${d.note}" oninput="addDraft.note=this.value" placeholder="Optional"></div>
     <button class="btn filled block" onclick="saveTx()">${isRec?'Save recurring changes':(isEdit?'Save changes':(d.repeat!=='none'?'Add recurring '+d.type:'Add '+d.type))}</button>`;
+  vendorSuggList=[];
   openSheetHTML(html);
   renderAmt();
   if(_keepScroll){ const s=document.getElementById('sheet'); if(s) s.scrollTop=_keepScroll; }
 }
-function setDraftType(t){ addDraft.type=t; addDraft.categoryId=null; renderAddSheet(!!addDraft.id); }
-function setDraftSpace(s){
-  if(s==='shared' && !data.shared){ toast('Set up a Shared space first — open the Shared tab.'); return; }
-  addDraft.space=s; addDraft.categoryId=null; // categories differ per space
+function setDraftType(t){
+  addDraft.type=t; addDraft.categoryId=null; addDraft.catAuto=false;
+  if(t==='income' && !addDraft.id && !addDraft.recId) addDraft.space=activeSpace;  // mirrors renderAddSheet: income follows the space you're in
+  applyVendorAutoCat();
   renderAddSheet(!!addDraft.id);
 }
-function setDraftCat(id){ addDraft.categoryId=id; document.querySelectorAll('#sheet .chips .chip').forEach(()=>{}); renderAddSheet(!!addDraft.id); }
+function setDraftSpace(s){
+  if(s==='shared' && !data.shared){ toast('Set up a Shared space first — open the Shared tab.'); return; }
+  addDraft.space=s; addDraft.categoryId=null; addDraft.catAuto=false; // categories differ per space
+  applyVendorAutoCat();
+  renderAddSheet(!!addDraft.id);
+}
+function setDraftCat(id){ addDraft.categoryId=id; addDraft.catAuto=false; document.querySelectorAll('#sheet .chips .chip').forEach(()=>{}); renderAddSheet(!!addDraft.id); }
+/* Smart categories — a vendor you've used before auto-picks the category you used there last time.
+   Fresh adds only. Scanned entries (scanId) are ignored: one receipt can span several categories. */
+let vendorSuggList=[];
+function vendorKey(s){ return String(s==null?'':s).toLowerCase().replace(/[^\p{L}\p{N}]/gu,''); }
+function vendorHistory(sp,type){
+  const out={}; if(!sp) return out;
+  const cats=asArray(sp.categories);
+  asArray(sp.transactions).forEach(t=>{
+    if(t.type!==type || t.scanId || !t.vendor || !String(t.vendor).trim()) return;
+    if(!cats.some(c=>c.id===t.categoryId && c.type===type)) return;
+    const k=vendorKey(t.vendor); if(!k) return;
+    const dt=String(t.date||''), at=Number(t.at)||0, nm=String(t.vendor).trim();
+    const g=out[k];
+    if(!g){ out[k]={name:nm, categoryId:t.categoryId, date:dt, at, count:1}; return; }
+    g.count++;
+    if(dt>g.date || (dt===g.date && at>g.at)){ g.name=nm; g.categoryId=t.categoryId; g.date=dt; g.at=at; }
+  });
+  return out;
+}
+function findVendorCat(){
+  const d=addDraft, k=vendorKey(d.vendor); if(!k) return null;
+  const sp=draftSpace(); if(!sp) return null;
+  const own=vendorHistory(sp,d.type)[k];
+  if(own) return {categoryId:own.categoryId, from:own.name, borrowed:false};
+  const other=d.space==='shared'?data.personal:data.shared; if(!other) return null;
+  const oh=vendorHistory(other,d.type)[k]; if(!oh) return null;
+  const oc=asArray(other.categories).find(c=>c.id===oh.categoryId); if(!oc) return null;
+  const nm=String(oc.name||'').trim().toLowerCase();
+  const mine=asArray(sp.categories).find(c=>c.type===d.type && String(c.name||'').trim().toLowerCase()===nm);
+  return mine?{categoryId:mine.id, from:oh.name, borrowed:true}:null;
+}
+function applyVendorAutoCat(){   // state only — never renders
+  const d=addDraft; if(!d || d.id || d.recId) return;
+  const m=findVendorCat();
+  if(m){
+    if(d.categoryId==null || d.catAuto===true){ d.categoryId=m.categoryId; d.catAuto=true; d.catAutoFrom=m.from; d.catAutoBorrowed=m.borrowed; }
+  } else if(d.catAuto===true){ d.categoryId=null; d.catAuto=false; }
+}
+function catAutoHintHTML(){
+  const d=addDraft; if(!d || !d.catAuto || d.categoryId==null) return '';
+  const c=asArray((draftSpace()||{}).categories).find(x=>x.id===d.categoryId); if(!c) return '';
+  const lbl=esc(c.icon||'•')+' '+esc(c.name);
+  return d.catAutoBorrowed
+    ? `✨ Picked ${lbl} — from your ${d.space==='shared'?'Personal':'Shared'} entries at ${esc(d.catAutoFrom)}`
+    : `✨ Picked ${lbl} — last used at ${esc(d.catAutoFrom)}`;
+}
+// Update category chips + hint in place (no full re-render, so the keyboard keeps focus while typing)
+function syncCatUI(){
+  const d=addDraft;
+  if(d.categoryId!=null && !document.querySelector('#sheet [data-cat="'+d.categoryId+'"]')){
+    const inp=document.getElementById('vendorIn'), hadFocus=!!inp && document.activeElement===inp;
+    renderAddSheet(!!addDraft.id);
+    if(hadFocus){ const n=document.getElementById('vendorIn'); if(n){ n.focus(); const L=n.value.length; try{ n.setSelectionRange(L,L); }catch(e){} } }
+    return;
+  }
+  document.querySelectorAll('#sheet [data-cat]').forEach(b=>b.classList.toggle('active', b.getAttribute('data-cat')===String(d.categoryId)));
+  const h=document.getElementById('catAutoHint'); if(h) h.innerHTML=catAutoHintHTML();
+}
+function vendorSuggestions(){
+  const d=addDraft, k=vendorKey(d.vendor); if(!k) return [];
+  const hist=vendorHistory(draftSpace(),d.type);
+  if(hist[k]) return [];                       // exact match — nothing to suggest
+  return Object.keys(hist).filter(hk=>hk.startsWith(k)).map(hk=>hist[hk])
+    .sort((a,b)=> b.count-a.count || (b.date>a.date?1:(b.date<a.date?-1:b.at-a.at)))
+    .slice(0,5);
+}
+function renderVendorSugg(){
+  vendorSuggList=vendorSuggestions().map(g=>g.name);
+  const el=document.getElementById('vendorSugg'); if(!el) return;
+  el.innerHTML=vendorSuggList.map((n,i)=>`<button class="chip vsugg" onclick="pickVendorSugg(${i})">${esc(n)}</button>`).join('');
+}
+function onVendorInput(v){
+  addDraft.vendor=v;
+  applyVendorAutoCat();
+  syncCatUI();
+  renderVendorSugg();
+}
+function pickVendorSugg(i){
+  const n=vendorSuggList[i]; if(n==null) return;
+  addDraft.vendor=n;
+  const inp=document.getElementById('vendorIn'); if(inp) inp.value=n;
+  applyVendorAutoCat();
+  vendorSuggList=[];
+  const el=document.getElementById('vendorSugg'); if(el) el.innerHTML='';
+  syncCatUI();
+}
 // Create a category inline while adding an expense/income — lands in the draft's space (Personal or Shared)
 function openInlineAddCat(){
   const t=addDraft.type, isExp=t==='expense';
@@ -3282,7 +3383,7 @@ function addCatInline(){
   sp.categories=asArray(sp.categories); sp.categories.push(c);
   logActivity(addDraft.space,'🏷️','Added category', (c.icon?c.icon+' ':'')+c.name);
   saveSpace(addDraft.space);
-  addDraft.categoryId=c.id;
+  addDraft.categoryId=c.id; addDraft.catAuto=false;
   toast('Category added');
   renderAddSheet(!!addDraft.id);
 }
@@ -3366,7 +3467,7 @@ function applyFavourite(id){
   const cat=(sp.categories||[]).find(c=>c.id===f.categoryId);
   if(cat) addDraft.type=cat.type;              // favourite may target an income category
   addDraft.amount=trimNum(f.amount);
-  addDraft.categoryId=f.categoryId;
+  addDraft.categoryId=f.categoryId; addDraft.catAuto=false;
   addDraft.vendor=f.vendor||'';
   toast('Filled from ⭐ '+f.name);
   renderAddSheet(!!addDraft.id);
