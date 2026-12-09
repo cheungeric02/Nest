@@ -796,9 +796,9 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 34;
+const APP_VERSION = 35;
 const PATCH_NOTES = [
-  { v:34, ver:'3.1', date:'2026-12-09', title:'Smart categories', notes:[
+  { v:35, ver:'3.1', date:'2026-12-09', title:'Smart categories', notes:[
     'Type a store you’ve used before and Nest picks the category you used there last time. It works for Personal and Shared, and for income sources too.',
     'As you type, your past stores show up as chips. Tap one to fill it in, along with its category.',
     'The Store box now sits above the categories, so you type the store first and the category picks itself. Tap a different category any time and Nest leaves your choice alone.',
@@ -3324,7 +3324,7 @@ function catAutoHintHTML(){
 // Update category chips + hint in place (no full re-render, so the keyboard keeps focus while typing)
 function syncCatUI(){
   const d=addDraft;
-  if(d.categoryId!=null && !document.querySelector('#sheet [data-cat="'+d.categoryId+'"]')){
+  if(d.catAuto && d.categoryId!=null && !document.querySelector('#sheet [data-cat="'+d.categoryId+'"]')){
     const inp=document.getElementById('vendorIn'), hadFocus=!!inp && document.activeElement===inp;
     renderAddSheet(!!addDraft.id);
     if(hadFocus){ const n=document.getElementById('vendorIn'); if(n){ n.focus(); const L=n.value.length; try{ n.setSelectionRange(L,L); }catch(e){} } }
@@ -3342,9 +3342,13 @@ function vendorSuggestions(){
     .slice(0,5);
 }
 function renderVendorSugg(){
-  vendorSuggList=vendorSuggestions().map(g=>g.name);
-  const el=document.getElementById('vendorSugg'); if(!el) return;
-  el.innerHTML=vendorSuggList.map((n,i)=>`<button class="chip vsugg" onclick="pickVendorSugg(${i})">${esc(n)}</button>`).join('');
+  const next=vendorSuggestions().map(g=>g.name);
+  const el=document.getElementById('vendorSugg'); if(!el){ vendorSuggList=next; return; }
+  // Same list as shown → leave the chips alone (an IME commit on blur must not rebuild them mid-tap)
+  if(next.length===vendorSuggList.length && next.every((n,i)=>n===vendorSuggList[i]) && el.children.length===next.length) return;
+  vendorSuggList=next;
+  // preventDefault on pointer/mouse down keeps focus in #vendorIn, so the keyboard stays open and the tap lands
+  el.innerHTML=vendorSuggList.map((n,i)=>`<button class="chip vsugg" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="pickVendorSugg(${i})">${esc(n)}</button>`).join('');
 }
 function onVendorInput(v){
   addDraft.vendor=v;

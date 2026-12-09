@@ -1,5 +1,5 @@
 /* Nest service worker — offline shell cache */
-const CACHE = 'nest-v34';
+const CACHE = 'nest-v35';
 const ASSETS = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
