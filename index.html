@@ -1253,6 +1253,16 @@ let unsub = [];
 let isOnline = true;                 // driven by Firebase .info/connected
 let saveState = 'idle';              // idle | saving | saved | offline | error
 let _rulesHinted = false;            // only nag once about backup rules
+// Safer sync (merge-on-save, see mergeSpace). syncBase = each space as last received from /
+// confirmed by the cloud (normalized deep clone): the "base" of the three-way merge. It stays null
+// until this session's first snapshot, so a save made before then merges as a plain union and
+// can never delete anything from the cloud.
+let syncBase = { personal:null, shared:null };
+let syncQueue = { personal:[], shared:[] };      // this device's cloud saves not settled yet, in order: {idp, epoch, local0, out, seq}
+let syncSeq = { personal:0, shared:0 };          // counts cloud snapshots received (tells a save whether a newer one arrived)
+let syncEpoch = { personal:0, shared:0 };        // bumped by an overwrite (restore): older merge-saves then stand down
+let syncReplay = { personal:null, shared:null }; // edits the last session never synced, replayed on the first snapshot
+let _offlineSyncToasted = false;
 const BACKUP_KEEP_CLOUD = 30;        // daily cloud snapshots retained
 const BACKUP_KEEP_LOCAL = 7;         // on-device snapshots retained
 
@@ -1384,14 +1394,16 @@ function doSignIn(){
     });
 }
 function attachPersonal(){
+  syncBase.personal=null; syncReplay.personal=captureReplay('personal', user.uid);  // before any save can touch the mirror
   db.ref('personal/'+user.uid).on('value',snap=>{
     const v=snap.val();
-    if(v){ data.personal=normalizeSpace(v); }
+    if(v){ applyCloudSnapshot('personal', v, user.uid); }
     else {
+      syncReplay.personal=null;
       // Cloud is empty. Before seeding a blank budget (which would overwrite the cloud),
       // check for an on-device copy — if one exists, the cloud was likely wiped: recover it.
       const m=readMirror('personal');
-      if(m){ data.personal=normalizeSpace(m.sp); saveSpace('personal'); toast('⚠️ Cloud was empty — recovered your budget from this device’s backup'); }
+      if(m){ data.personal=normalizeSpace(m.sp); saveSpace('personal',{overwrite:true}); toast('⚠️ Cloud was empty — recovered your budget from this device’s backup'); }
       else { data.personal=seedFirstTime('personal'); db.ref('personal/'+user.uid).set(stripForSave(data.personal)); }
     }
     runRecurring(data.personal);
@@ -1406,9 +1418,10 @@ function attachPersonal(){
 function attachShared(sid){
   if(!sid) return;
   db.ref('shared/'+sid).off();
+  syncBase.shared=null; syncReplay.shared=captureReplay('shared', sid);
   db.ref('shared/'+sid).on('value',s=>{
-    const v=s.val(); data.shared = v?normalizeSpace(v):null;
-    data.shared && (data.shared.id=sid);
+    const v=s.val();
+    if(v) applyCloudSnapshot('shared', v, sid); else data.shared=null;
     runRecurring(data.shared);
     render();
     if(data.shared) maybeBackup('shared');
@@ -1435,11 +1448,85 @@ function setSaveState(s){
   }[s]||'';
 }
 function idPartFor(which){ const sp=which==='shared'?data.shared:data.personal; return which==='shared'?(sp&&sp.id):(user&&user.uid); }
-function mirrorKey(which){ return 'nest_mirror_'+which+'_'+idPartFor(which); }
+function mirrorKey(which,idp){ return 'nest_mirror_'+which+'_'+(idp!=null?idp:idPartFor(which)); }
 function writeMirror(which,sp){ try{ lsSet(mirrorKey(which), JSON.stringify({sp:stripForSave(sp), at:Date.now()})); }catch(e){} }
-function readMirror(which){ try{ const m=JSON.parse(lsGet(mirrorKey(which))||'null'); return (m&&m.sp&&(asArray(m.sp.transactions).length||asArray(m.sp.categories).length))?m:null; }catch(e){ return null; } }
+function readMirror(which,idp){ try{ const m=JSON.parse(lsGet(mirrorKey(which,idp))||'null'); return (m&&m.sp&&(asArray(m.sp.transactions).length||asArray(m.sp.categories).length))?m:null; }catch(e){ return null; } }
 
-function saveSpace(which){
+/* ---- SAFER SYNC: merge base, pending flag, offline replay ---------------- */
+function baseKey(which,idp){ return 'nest_base_'+which+'_'+(idp!=null?idp:idPartFor(which)); }
+function pendingKey(which,idp){ return 'nest_pending_'+which+'_'+(idp!=null?idp:idPartFor(which)); }
+function isPending(which,idp){ return lsGet(pendingKey(which,idp))==='1'; }
+function setPending(which,idp,on){ if(on) lsSet(pendingKey(which,idp),'1'); else lsDel(pendingKey(which,idp)); }
+function readBase(which,idp){ try{ const b=JSON.parse(lsGet(baseKey(which,idp))||'null'); return b?normalizeSpace(b):null; }catch(e){ return null; } }
+// Remember what the cloud holds for this space — in memory and on the device (survives a restart).
+function setSyncBase(which,idp,sp){
+  const b=JSON.parse(JSON.stringify(normalizeSpace(sp)));   // deep clone: never shares objects with live data
+  syncBase[which]=b;
+  // delete first: if storage is full the write falls back to memory, and a missing base (→ plain
+  // union on replay) is safer than a stale one
+  try{ const k=baseKey(which,idp); lsDel(k); lsSet(k, JSON.stringify(stripForSave(b))); }catch(e){}
+}
+// Saves still waiting for the cloud. A restore's .set() cancels (or outlasts) the merge-saves
+// queued before it, so only saves from the current restore "epoch" count.
+function syncOpen(which,idp){ return syncQueue[which].filter(e=>e.idp===idp && e.epoch===syncEpoch[which]); }
+function spaceCanon(sp){ return JSON.stringify(mergeCanon(stripForSave(normalizeSpace(sp)))); }
+// Edits the last session saved on this device but never got into the cloud (app closed offline).
+function captureReplay(which,idp){
+  if(!isPending(which,idp)) return null;
+  const m=readMirror(which,idp);
+  return m ? { base:readBase(which,idp), sp:normalizeSpace(m.sp) } : null;
+}
+// A cloud snapshot arrived for a space. Normally adopt it as-is. While this device has edits the
+// cloud hasn't confirmed yet, merge it under them instead (the screen never flips back to old
+// values). On the first snapshot after load, replay edits the last session never synced.
+function applyCloudSnapshot(which,v,idp){
+  syncSeq[which]++;
+  const remote=normalizeSpace(v);
+  const cur = which==='shared' ? data.shared : data.personal;
+  const mine = !!cur && (which!=='shared' || cur.id===idp);
+  const open=syncOpen(which,idp);
+  let target=remote, replayed=false;
+  const rp=syncReplay[which]; syncReplay[which]=null;
+  if(rp){
+    target=mergeSpace(rp.base, rp.sp, remote);
+    replayed=!mergeSame(stripForSave(target), stripForSave(remote));
+  }
+  const unsynced = mine && (open.length>0 || (!!syncBase[which] && isPending(which,idp)));
+  let next=target;
+  if(unsynced){
+    // Merge from the cloud copy this snapshot grew out of: if it is one of our own saves
+    // landing, that is what the save sent (so an edit undone since then stays undone);
+    // otherwise the last cloud copy we had.
+    let base=syncBase[which];
+    if(open.length){
+      const s=spaceCanon(remote);
+      for(let i=open.length-1;i>=0;i--){ if(open[i].out && spaceCanon(open[i].out)===s){ base=open[i].local0; break; } }
+    }
+    next=mergeSpace(base, cur, target);
+  }
+  if(which==='shared') next.id=idp;
+  setSyncBase(which, idp, remote);
+  if(which==='shared') data.shared=next; else data.personal=next;
+  if(replayed){
+    saveSpace(which);
+    if(!_offlineSyncToasted){ _offlineSyncToasted=true; toast('Synced changes you made offline'); }
+  } else if(rp && !open.length) setPending(which, idp, false);   // nothing was left to sync
+}
+// A merge-save committed. Adopt the merged result, keeping any edit made while it was in flight
+// (those differ from what this save sent, so they win the merge). If the cloud added nothing,
+// keep the same objects: no re-render, and open sheets keep valid references.
+function adoptCommitted(which,local0,committed){
+  const cur = which==='shared' ? data.shared : data.personal;
+  if(!cur) return;
+  const next=mergeSpace(local0, cur, committed);
+  next.id=cur.id||null;
+  if(mergeSame(stripForSave(next), stripForSave(cur))) return;
+  if(which==='shared') data.shared=next; else data.personal=next;
+  render();
+}
+
+// opts.overwrite: REPLACE the cloud copy (backup restore / recovery) instead of merging into it.
+function saveSpace(which, opts){
   const sp = which==='personal'?data.personal:data.shared;
   if(!sp) return Promise.resolve();
   if(TEST_MODE){
@@ -1451,17 +1538,63 @@ function saveSpace(which){
   writeMirror(which, sp);
   // 2) cloud write with honest status
   const path = which==='personal' ? 'personal/'+user.uid : 'shared/'+sp.id;
+  const idp = idPartFor(which);
+  setPending(which, idp, true);          // cleared when the cloud confirms; replayed on next load if the app closes first
   setSaveState(isOnline?'saving':'offline');
   const onErr=err=>{
+    if(err && err.message==='set') return;   // a restore (overwrite) replaced this save — not a failure
     setSaveState('error');
     console.warn('Nest save failed', err);
     toast('⚠️ Couldn’t save to the cloud — a copy is safe on this device'+((err&&err.code==='PERMISSION_DENIED')?' (check Firebase rules)':''));
   };
+  // Earlier saves from this device that the cloud hasn't confirmed run first, in order, so this
+  // one merges on top of what the last of them sent — not the older cloud copy (otherwise an
+  // edit undone within a second or two, or while offline, would come back).
+  const open=syncOpen(which,idp);
+  const base = open.length ? open[open.length-1].local0 : syncBase[which];
+  const entry={ idp, epoch:syncEpoch[which], local0:null, out:null, seq:syncSeq[which] };
+  const settle=()=>{ const q=syncQueue[which], i=q.indexOf(entry); if(i>=0) q.splice(i,1); };
+  // A snapshot newer than this save's last run already carries it (or something newer): then
+  // the listener has done the merge and set the base, and the save must not roll them back.
+  const fresh=()=>syncSeq[which]===entry.seq && idPartFor(which)===idp;
+  const done=()=>{                        // the cloud confirmed this save
+    if(!syncOpen(which,idp).length){ setPending(which, idp, false); setSaveState('saved'); }
+    maybeBackup(which);
+  };
   try{
-    return db.ref(path).set(stripForSave(sp))
-      .then(()=>{ setSaveState('saved'); maybeBackup(which); })
-      .catch(onErr);
-  }catch(err){ onErr(err); return Promise.resolve(); }   // .set() can throw synchronously on bad data
+    if(opts && opts.overwrite){
+      entry.epoch=++syncEpoch[which];     // merge-saves started before this restore stand down
+      const payload=stripForSave(sp);
+      entry.local0=normalizeSpace(JSON.parse(JSON.stringify(payload))); entry.out=payload;
+      syncQueue[which].push(entry);
+      return db.ref(path).set(payload)
+        .then(()=>{ settle(); if(fresh()) setSyncBase(which, idp, payload); done(); })
+        .catch(err=>{ settle(); onErr(err); });
+    }
+    // Three-way merge inside a transaction: the cloud copy is never blindly replaced, so the
+    // other phone's concurrent edits survive. base/local0 are pinned to when this save started.
+    const local0=pruneUndef(sp);
+    entry.local0=local0;
+    syncQueue[which].push(entry);
+    return db.ref(path).transaction(remote=>{
+      // remote null = the node isn't cached yet (RTDB re-runs this with the real value if the
+      // guess was wrong) or is truly empty: send our full copy, never merge against a blank cloud.
+      const out = remote==null ? stripForSave(local0) : stripForSave(mergeSpace(base, local0, normalizeSpace(remote)));
+      entry.out=out; entry.seq=syncSeq[which];
+      return out;
+    }, undefined, false)   // applyLocally:false → no optimistic listener event/render per attempt; the result is adopted once it commits
+      .then(res=>{
+        settle();
+        if(!res || !res.committed){ onErr(new Error('save not committed')); return; }
+        if(entry.epoch===syncEpoch[which] && fresh()){      // (a restore since then replaced this space: leave it)
+          const committed=normalizeSpace(res.snapshot.val());
+          setSyncBase(which, idp, committed);
+          adoptCommitted(which, local0, committed);
+        }
+        done();
+      })
+      .catch(err=>{ settle(); onErr(err); });
+  }catch(err){ settle(); onErr(err); return Promise.resolve(); }   // can throw synchronously on bad data
 }
 // Firebase RTDB .set() throws on ANY undefined value, which silently kills the whole write.
 // Deep-clone the space and drop every undefined key so a stray field can never poison a save.
@@ -1600,7 +1733,7 @@ function restoreBackup(which, src, day){
     if(which==='shared'){ restored.id = (data.shared&&data.shared.id) || idPartFor('shared'); data.shared=restored; }
     else data.personal=restored;
     logActivity(which,'♻️','Restored a backup','from '+bkLabel(day));
-    saveSpace(which); closeSheet(); render(); toast('Restored the '+bkLabel(day)+' backup');
+    saveSpace(which,{overwrite:true}); closeSheet(); render(); toast('Restored the '+bkLabel(day)+' backup');
   };
   if((src==='local'||src==='both')){ const b=listLocalBackups(which).find(x=>x.day===day); if(b){ apply(b); return; } }
   db.ref(backupBase(which)+'/'+day).get().then(s=>apply(s.val())).catch(()=>toast('Couldn’t load that backup'));
@@ -1625,6 +1758,94 @@ function normalizeSpace(sp){
   };
 }
 function asArray(x){ if(!x) return []; if(Array.isArray(x)) return x.filter(Boolean); return Object.values(x).filter(Boolean); }
+
+/* ---- THREE-WAY MERGE (safer sync) ------------------------------------
+   mergeSpace(base, local, remote): base = the space as this device last got it from (or had it
+   confirmed by) the cloud, local = this device's copy, remote = what the cloud holds now. Any may
+   be null (= blank). Records merge one by one, keyed by id (vendorMap by key):
+     untouched here → the cloud's version (or its delete) · added/changed here → ours ·
+     deleted here → gone, unless the cloud edited it meanwhile (an edit beats a delete) ·
+     added in the cloud → kept.  Order: the cloud's, then our additions in our order.
+   settings/members merge per key the same way; inviteCode is ours if we changed it.
+   Pure (no globals, DOM or Firebase) so it can be unit-tested in Node. */
+// Canonical form for "did it change?" checks: key order ignored, and null/undefined/empty
+// arrays/objects treated as absent — Firebase reorders keys, drops empty values and turns
+// arrays into numeric-key objects, so a record that only made a round trip must compare equal.
+function mergeCanon(v){
+  if(v===undefined || v===null) return undefined;
+  if(typeof v!=='object') return (typeof v==='number' && !isFinite(v)) ? undefined : v;
+  const o={}; let n=0;
+  Object.keys(v).sort().forEach(k=>{ const c=mergeCanon(v[k]); if(c!==undefined){ o[k]=c; n++; } });
+  return n ? o : undefined;
+}
+function mergeSame(a,b){ return JSON.stringify(mergeCanon(a))===JSON.stringify(mergeCanon(b)); }
+function mergeKeyOf(rec,field){
+  const k = rec && typeof rec==='object' ? rec[field] : undefined;
+  return (k!==undefined && k!==null && k!=='') ? 'k:'+k : 'c:'+JSON.stringify(mergeCanon(rec));  // no id → match by content
+}
+// settings / members: shallow per-key three-way merge
+function mergeKeys(b,l,r){
+  const obj=x=>(x && typeof x==='object' && !Array.isArray(x)) ? x : {};
+  b=obj(b); l=obj(l); r=obj(r);
+  const out={};
+  new Set(Object.keys(r).concat(Object.keys(l))).forEach(k=>{
+    const v = mergeSame(l[k], b[k]) ? r[k] : l[k];      // changed (or deleted) here → ours, else the cloud's
+    if(v!==undefined && v!==null) out[k]=v;
+  });
+  return out;
+}
+// A recurring rule both sides hold. lastGen is bookkeeping written by runRecurring on every
+// phone, so a lastGen-only change never overrides a real edit, and the later lastGen always wins.
+function mergeRule(b,l,r){
+  if(b && mergeSame(r,b)) return l;                     // only we touched it
+  const noGen=x=>{ const c=Object.assign({},x); delete c.lastGen; return c; };
+  const pick = (b && mergeSame(noGen(l),noGen(b))) ? r : l;   // we only advanced lastGen → their edit stands
+  const lg=(l&&l.lastGen)||'', rg=(r&&r.lastGen)||'';
+  const gen = lg>rg ? lg : rg;
+  return (gen && gen!==pick.lastGen) ? Object.assign({},pick,{lastGen:gen}) : pick;
+}
+function mergeRecords(bArr,lArr,rArr,field,kind){
+  const index=arr=>{ const m=new Map(); asArray(arr).forEach(x=>{ const k=mergeKeyOf(x,field); if(!m.has(k)) m.set(k,x); }); return m; };
+  const B=index(bArr), L=index(lArr), R=index(rArr);
+  const onlyGen=(b,r)=>{ if(kind!=='recurring') return false; const x=Object.assign({},b), y=Object.assign({},r); delete x.lastGen; delete y.lastGen; return mergeSame(x,y); };
+  const out=[], taken=new Set();
+  R.forEach((r,k)=>{                                    // 1) walk the cloud's order
+    let rec=null;
+    if(!L.has(k)){
+      if(!B.has(k)) rec=r;                              // added on the other device
+      else if(!mergeSame(r,B.get(k)) && !onlyGen(B.get(k),r)) rec=r;   // we deleted it, they edited it → keep theirs
+    } else {
+      const l=L.get(k);
+      if(B.has(k) && mergeSame(l,B.get(k))) rec=r;     // untouched here → theirs
+      else rec = kind==='recurring' ? mergeRule(B.get(k),l,r) : l;    // added/changed here → ours
+    }
+    if(rec){ out.push(rec); taken.add(k); }
+  });
+  // recurring dedupe: both phones may materialize the same occurrence under different ids
+  const occKey=t=>(kind==='transactions' && t && t.recurringId!=null && t.occ!=null) ? t.recurringId+'|'+t.occ : null;
+  const occs=new Set(out.map(occKey).filter(Boolean));
+  L.forEach((l,k)=>{                                    // 2) our additions, in our order
+    if(taken.has(k) || R.has(k)) return;
+    if(B.has(k) && mergeSame(l,B.get(k))) return;      // untouched here, deleted in the cloud → gone
+    const ok=occKey(l);
+    if(ok){ if(occs.has(ok)) return; occs.add(ok); }
+    out.push(l);
+  });
+  return out;
+}
+function mergeSpace(base,local,remote){
+  const B=normalizeSpace(base), L=normalizeSpace(local), R=normalizeSpace(remote);
+  const out={};
+  ['categories','transactions','settlements','activity','recurring','favourites','cards'].forEach(c=>{
+    out[c]=mergeRecords(B[c],L[c],R[c],'id',c);
+  });
+  out.vendorMap=mergeRecords(B.vendorMap,L.vendorMap,R.vendorMap,'key','vendorMap');
+  out.settings=mergeKeys(B.settings,L.settings,R.settings);
+  out.members=mergeKeys(B.members,L.members,R.members);
+  out.inviteCode=(L.inviteCode!==B.inviteCode ? L.inviteCode : R.inviteCode) || null;
+  out.id=L.id || R.id || null;
+  return JSON.parse(JSON.stringify(out));   // deep copy: never aliases the inputs, never holds undefined
+}
 function buildDefaultCats(){
   const out=[];
   DEFAULT_EXPENSE_CATS.forEach(c=>out.push({id:uid(),name:c.name,icon:c.icon,type:"expense",group:c.group,target:0,useIncomePct:false,targetPct:0}));
