@@ -1953,7 +1953,7 @@ function showApp(){
 function updTestbar(){
   if(!TEST_MODE) return;
   document.getElementById('testbar').innerHTML =
-    `🧪 TEST MODE · viewing as <b>${user.name}</b> · <a href="#" onclick="openSheet('testswitch');return false" style="text-decoration:underline">switch user</a>`;
+    `🧪 TEST MODE · viewing as <b>${esc(user.name)}</b> · <a href="#" onclick="openSheet('testswitch');return false" style="text-decoration:underline">switch user</a>`;
 }
 function setSpace(s){
   if(s==='shared' && !data.shared){ activeSpace='shared'; render(); return; } // will show join screen
@@ -2367,10 +2367,10 @@ function viewHome(){
     const partnerOwesYou = bal.net>0.005;
     const hasBal = Math.abs(bal.net)>=0.01;
     const txt = !hasBal
-      ? `🤝 You're even with ${bal.otherName}`
+      ? `🤝 You're even with ${esc(bal.otherName)}`
       : partnerOwesYou
-        ? `🤝 ${bal.otherName} owes you <b>${fmt(bal.net)}</b>`
-        : `🤝 You owe ${bal.otherName} <b>${fmt(-bal.net)}</b>`;
+        ? `🤝 ${esc(bal.otherName)} owes you <b>${fmt(bal.net)}</b>`
+        : `🤝 You owe ${esc(bal.otherName)} <b>${fmt(-bal.net)}</b>`;
     const act = hasBal ? 'Settle ›' : 'Lend ›';
     h+=`<div class="card settle-mini" onclick="openTransfer()">
       <span class="sm-txt">${txt}</span>
@@ -2494,7 +2494,7 @@ function viewHome(){
         bar=`<div class="track"><div class="fill ${pct>85?'warn':''}" style="width:${pct}%"></div></div>`;
       }
       const avg = multi?` <span class="muted" style="font-weight:400">· ${fmt0(spent/win.n)}/mo</span>`:'';
-      h+=`<div class="bar-row"><div class="top"><span>${c.icon||'•'} ${c.name}</span>
+      h+=`<div class="bar-row"><div class="top"><span>${esc(c.icon||'•')} ${esc(c.name)}</span>
         <span class="amt"><b>${fmt0(spent)}</b> / ${fmt0(tgt)}${avg}</span></div>
         ${bar}${note}</div>`;
     });
@@ -2762,7 +2762,7 @@ function viewTx(){
   if(present.length){
     h+=`<div class="field" style="margin:0 0 12px"><select class="input" onchange="txCatFilter=this.value;render()">
       <option value="all"${txCatFilter==='all'?' selected':''}>All categories</option>
-      ${present.map(x=>`<option value="${x.id}"${txCatFilter===x.id?' selected':''}>${x.c.icon||'•'} ${x.c.name}</option>`).join('')}
+      ${present.map(x=>`<option value="${x.id}"${txCatFilter===x.id?' selected':''}>${esc(x.c.icon||'•')} ${esc(x.c.name)}</option>`).join('')}
     </select></div>`;
   }
   if(!filtered.length){
@@ -2789,8 +2789,8 @@ function viewTx(){
     else { secondary = t.note || payer || ''; }
     const click = t._shared ? `openReflected('${t.srcId}')` : `openEdit('${t.id}')`;
     h+=`<div class="tx ${isInc?'inc':''}${t._shared?' reflected':''}" data-tx="${t._shared?t.srcId:t.id}" onclick="${click}">
-      <div class="ic">${c.icon||'•'}</div>
-      <div class="mid"><div class="t1">${primary} ${tag}</div><div class="t2">${secondary}</div></div>
+      <div class="ic">${esc(c.icon||'•')}</div>
+      <div class="mid"><div class="t1">${esc(primary)} ${tag}</div><div class="t2">${esc(secondary)}</div></div>
       <div class="amt ${isInc?'inc':''}">${isInc?'+':'-'}${fmt(t.amount)}</div>
     </div>`;
   });
@@ -2818,14 +2818,17 @@ function viewActivityLog(sp){
     // transfers carry structured from/to so the wording is right for whoever is reading
     const detail = e.xfer ? xferText(sp,e.xfer)+' '+fmt(+e.xfer.amount||0) : e.detail;
     h+=`<div class="log-row">
-      <div class="lic">${e.icon||'•'}</div>
+      <div class="lic">${esc(e.icon||'•')}</div>
       <div class="lmid"><div class="lact">${esc(e.action)}${detail?`<span class="ldet"> · ${esc(detail)}</span>`:''}</div>
       <div class="lmeta">${meta}</div></div>
     </div>`;
   });
   return h;
 }
-function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>\x22\x27]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\x22':'&quot;','\x27':'&#39;'}[c])); } // \x22 = double quote, \x27 = single quote
+// For a user string that must sit inside an inline on*="" handler: a JS string literal (quotes included), then HTML-escaped
+// so the attribute decodes back to that literal. Prefer passing an id/index instead.
+function escJs(s){ return esc(JSON.stringify(String(s==null?'':s))); }
 function paidByName(sp,t){
   if(!t.paidBy) return '';
   const payerName = t.paidBy===user.uid ? 'You' : ((sp.members[t.paidBy]&&sp.members[t.paidBy].name)||'Partner');
@@ -2884,7 +2887,7 @@ function planPieChart(sp, income){
   const legend=segs.map(s=>{
     const pc = denom>0 ? Math.round(s.val/denom*100) : 0;
     return `<div class="row"><span class="sw" style="background:${s.color}"></span>
-      <span class="nm">${s.icon} ${s.name}</span>
+      <span class="nm">${esc(s.icon)} ${esc(s.name)}</span>
       <span class="pc">${pc}%</span><span class="am">${fmt0(s.val)}</span></div>`;
   }).join('');
 
@@ -2909,7 +2912,7 @@ function viewPlan(){
     h+=`<div class="card"><h3>💵 Your income</h3>
       <div class="field"><label>Paycheck (take-home, every 2 weeks)</label>
         <div class="flex"><span class="muted">${CUR_SYMBOL}</span>
-        <input class="input" type="number" inputmode="decimal" value="${pay||''}" placeholder="e.g. 1800"
+        <input class="input" type="number" inputmode="decimal" value="${esc(pay||'')}" placeholder="e.g. 1800"
           onchange="setPaycheck(this.value)"></div></div>
       ${mo>0?`<div class="sub">≈ <b>${fmt0(mo)}</b> / month (paycheck × 26 ÷ 12). Powers the recommendations below and any % budgets.</div>`
             :`<div class="sub">Add this to unlock recommended budgets based on the 50 / 30 / 20 guideline.</div>`}
@@ -2921,7 +2924,7 @@ function viewPlan(){
   h+=`<div class="card"><h3>🎯 Monthly savings goal</h3>
     <div class="field"><label>How much do you want to save each month?</label>
       <div class="flex"><span class="muted">${CUR_SYMBOL}</span>
-      <input class="input" type="number" inputmode="decimal" value="${sp.settings.savingsGoal||''}" placeholder="0"
+      <input class="input" type="number" inputmode="decimal" value="${esc(sp.settings.savingsGoal||'')}" placeholder="0"
         onchange="setSavingsGoal(this.value)"></div></div>
     ${recSav>0?`<div class="between mt8"><span class="muted">💡 Recommended: <b>${fmt0(recSav)}</b>/mo (${REC_SAVINGS_PCT}%)</span>
       <button class="btn text" style="padding:4px 10px" onclick="applyRecSavings()">Use</button></div>`:''}
@@ -2936,9 +2939,9 @@ function viewPlan(){
   else rules.forEach(r=>{
     const c=catById(sp,r.categoryId)||{icon:'•',name:'—'};
     h+=`<div class="tx">
-      <div class="ic">${c.icon||'•'}</div>
-      <div class="mid"><div class="t1">${c.name} ${r.active===false?'<span class="tag">paused</span>':''}</div>
-        <div class="t2">${r.type==='income'?'+':'-'}${fmt(r.amount)} · ${FREQ_LABEL[r.freq]||r.freq}${r.vendor?' · '+r.vendor:''}</div></div>
+      <div class="ic">${esc(c.icon||'•')}</div>
+      <div class="mid"><div class="t1">${esc(c.name)} ${r.active===false?'<span class="tag">paused</span>':''}</div>
+        <div class="t2">${r.type==='income'?'+':'-'}${fmt(r.amount)} · ${esc(FREQ_LABEL[r.freq]||r.freq)}${r.vendor?' · '+esc(r.vendor):''}</div></div>
       <button class="icon-btn" onclick="openEditRecurring('${r.id}')" title="Edit">✏️</button>
       <button class="icon-btn" onclick="toggleRecurring('${r.id}')" title="${r.active===false?'Resume':'Pause'}">${r.active===false?'▶️':'⏸️'}</button>
       <button class="icon-btn" onclick="deleteRecurring('${r.id}')" title="Delete">🗑️</button>
@@ -2958,10 +2961,10 @@ function viewPlan(){
       const ps=poolStats(sp,c);
       h+=`<div class="bar-row" style="margin-bottom:16px">
         <div class="between">
-          <span style="font-weight:600">${c.icon||'•'} ${c.name} <span class="pool-badge">🏦 POOL</span></span>
+          <span style="font-weight:600">${esc(c.icon||'•')} ${esc(c.name)} <span class="pool-badge">🏦 POOL</span></span>
         </div>
         <div class="flex mt8">
-          <span class="muted">${CUR_SYMBOL}</span><input class="input" type="number" inputmode="decimal" style="max-width:140px" value="${c.target||''}" placeholder="0" onchange="setCatTarget('${c.id}','amt',this.value)"><span class="muted">set aside / mo</span>
+          <span class="muted">${CUR_SYMBOL}</span><input class="input" type="number" inputmode="decimal" style="max-width:140px" value="${esc(c.target||'')}" placeholder="0" onchange="setCatTarget('${c.id}','amt',this.value)"><span class="muted">set aside / mo</span>
         </div>
         <div class="pct-income">Fund balance now · <b>${ps.balance<0?'−':''}${fmt0(ps.balance)}</b>${ps.goal>0?` — ${Math.round(ps.goalPct)}% of ${fmt0(ps.goal)} goal`:''}</div>
       </div>`;
@@ -2971,7 +2974,7 @@ function viewPlan(){
     const rec = (mo>0 && REC_PCT[c.name]!=null) ? Math.round(mo*REC_PCT[c.name]/100) : 0;
     h+=`<div class="bar-row" style="margin-bottom:16px">
       <div class="between">
-        <span style="font-weight:600">${c.icon||'•'} ${c.name} <span class="member-badge">${GROUPS[c.group]||''}</span></span>
+        <span style="font-weight:600">${esc(c.icon||'•')} ${esc(c.name)} <span class="member-badge">${GROUPS[c.group]||''}</span></span>
         <div class="flex">
           <div class="type-toggle" style="margin:0">
             <button class="${!useP?'active exp':''}" style="padding:5px 12px;font-size:.8rem" onclick="setCatMode('${c.id}',false)">$</button>
@@ -2981,8 +2984,8 @@ function viewPlan(){
       </div>
       <div class="flex mt8">
         ${useP
-          ? `<input class="input" type="number" inputmode="decimal" style="max-width:110px" value="${c.targetPct||''}" placeholder="0" onchange="setCatTarget('${c.id}','pct',this.value)"><span class="muted">% of income ≈ ${fmt0(effectiveTarget(sp,c,viewMonth))}/mo</span>`
-          : `<span class="muted">${CUR_SYMBOL}</span><input class="input" type="number" inputmode="decimal" style="max-width:140px" value="${c.target||''}" placeholder="0" onchange="setCatTarget('${c.id}','amt',this.value)"><span class="muted">/ month</span>`}
+          ? `<input class="input" type="number" inputmode="decimal" style="max-width:110px" value="${esc(c.targetPct||'')}" placeholder="0" onchange="setCatTarget('${c.id}','pct',this.value)"><span class="muted">% of income ≈ ${fmt0(effectiveTarget(sp,c,viewMonth))}/mo</span>`
+          : `<span class="muted">${CUR_SYMBOL}</span><input class="input" type="number" inputmode="decimal" style="max-width:140px" value="${esc(c.target||'')}" placeholder="0" onchange="setCatTarget('${c.id}','amt',this.value)"><span class="muted">/ month</span>`}
       </div>
       ${incBasis>0?`<div class="pct-income"><b>${Math.round(effectiveTarget(sp,c,viewMonth)/incBasis*100)}%</b> of total income</div>`:''}
       ${rec>0?`<div class="between mt8"><span class="muted">💡 Recommended: <b>${fmt0(rec)}</b>/mo (${REC_PCT[c.name]}%)</span>
@@ -3236,7 +3239,7 @@ function homeGoalCards(sp){
     else if(s.etaYM){ right=`~${monthLabel(s.etaYM)}`; }
     else right='';
     return `<div class="card goal-mini">
-      <div class="gm-head"><span class="gm-nm">${c.icon||'🎯'} ${c.name}</span><span class="gm-pct">${Math.round(s.goalPct)}%</span></div>
+      <div class="gm-head"><span class="gm-nm">${esc(c.icon||'🎯')} ${esc(c.name)}</span><span class="gm-pct">${Math.round(s.goalPct)}%</span></div>
       <div class="gm-bar"><div class="gm-fill" style="width:${s.goalPct.toFixed(1)}%"></div></div>
       <div class="gm-meta"><span>${fmt0(s.balance)} of ${fmt0(s.goal)}${s.reached?'':' · '+fmt0(s.toGo)+' to go'}</span><span class="${cls}">${right}</span></div>
       ${s.asOf?`<div class="gm-asof ${s.stale?'warn':''}"><span>as of ${poolAsOfLabel(s)}${s.stale?` · ${s.monthsSinceAsOf} mo ago`:''}</span><span class="gm-upd" onclick="openEditCat('${c.id}')">Update ›</span></div>`:''}
@@ -3261,7 +3264,7 @@ function poolsCard(sp){
       else status=`Set a monthly amount in Plan to see an ETA`;
       h+=`<div class="pool-row">
         <div class="pool-head">
-          <span class="pool-nm">${c.icon||'•'} ${c.name}</span>
+          <span class="pool-nm">${esc(c.icon||'•')} ${esc(c.name)}</span>
           <span class="pool-bal">${fmt0(s.balance)}</span>
         </div>
         <div class="pool-goalbar"><div class="pool-goalfill" style="width:${s.goalPct.toFixed(1)}%"></div></div>
@@ -3271,7 +3274,7 @@ function poolsCard(sp){
         </div>
         <div class="pool-status ${st}">${status}</div>
         ${s.usingSplit
-          ? `<div class="pool-splits">${s.contribs.map(p=>`<div class="pool-split ${p.stale?'warn':''}"><span class="ps-nm">${p.isMe?'You':p.name}</span><span class="ps-amt">${fmt0(p.amount)}<span class="ps-as">${p.asOf?' · as of '+fmtAsOf(p.asOf)+(p.stale?` · ${p.monthsSince} mo ago`:''):' · not added yet'}</span></span></div>`).join('')}
+          ? `<div class="pool-splits">${s.contribs.map(p=>`<div class="pool-split ${p.stale?'warn':''}"><span class="ps-nm">${p.isMe?'You':esc(p.name)}</span><span class="ps-amt">${fmt0(p.amount)}<span class="ps-as">${p.asOf?' · as of '+fmtAsOf(p.asOf)+(p.stale?` · ${p.monthsSince} mo ago`:''):' · not added yet'}</span></span></div>`).join('')}
              <div class="pool-split upd"><span class="ps-nm muted">Each partner updates their own</span><span class="pool-upd" onclick="openEditCat('${c.id}')">Update ›</span></div></div>`
           : (s.asOf?`<div class="pool-asof ${s.stale?'warn':''}"><span>Balance as of ${poolAsOfLabel(s)}${s.stale?` · ${s.monthsSinceAsOf} mo ago — update me`:''}</span><span class="pool-upd" onclick="openEditCat('${c.id}')">Update ›</span></div>`:'')}
       </div>`;
@@ -3281,7 +3284,7 @@ function poolsCard(sp){
     const spentPct=s.accrued>0?Math.max(0,Math.min(100,(s.spent/s.accrued)*100)):(s.spent>0?100:0);
     h+=`<div class="pool-row">
       <div class="pool-head">
-        <span class="pool-nm">${c.icon||'•'} ${c.name}</span>
+        <span class="pool-nm">${esc(c.icon||'•')} ${esc(c.name)}</span>
         <span class="pool-bal ${over?'neg':''}">${over?'−':''}${fmt0(s.balance)}</span>
       </div>
       <div class="pool-track ${over?'over':''}"><div class="pool-spent" style="width:${spentPct.toFixed(1)}%"></div></div>
@@ -3334,7 +3337,7 @@ function viewInsights(){
   else arr.forEach(({c,v})=>{
     const pct=(v/totExp)*100;
     const avg = imulti?` <span class="muted" style="font-weight:400">· ${fmt0(v/iwin.n)}/mo</span>`:'';
-    h+=`<div class="bar-row"><div class="top"><span>${c.icon||'•'} ${c.name}</span><span class="amt"><b>${fmt0(v)}</b> · ${Math.round(pct)}%${avg}</span></div>
+    h+=`<div class="bar-row"><div class="top"><span>${esc(c.icon||'•')} ${esc(c.name)}</span><span class="amt"><b>${fmt0(v)}</b> · ${Math.round(pct)}%${avg}</span></div>
       <div class="track"><div class="fill" style="width:${pct}%"></div></div></div>`;
   });
   h+=`</div>`;
@@ -3502,7 +3505,7 @@ function renderAddSheet(){
     html+=`<div class="type-toggle">${toggleBtns}</div>`;
   }
   html+=`<div class="amount-display">
-      <div><span class="cur">${CUR_SYMBOL}</span><span class="num" id="amtNum">${d.amount||'0'}</span></div>
+      <div><span class="cur">${CUR_SYMBOL}</span><span class="num" id="amtNum">${esc(d.amount||'0')}</span></div>
       <div class="calc-preview" id="amtPreview"></div>
     </div>
     <div class="keypad calc">
@@ -3512,28 +3515,28 @@ function renderAddSheet(){
     </div>
     <div class="field"><label>${d.type==='income'?'Source':'Store / Vendor'+(isRec?'':' *')}</label><input class="input" id="vendorIn" value="${esc(d.vendor)}" oninput="${isFresh?'onVendorInput(this.value)':'addDraft.vendor=this.value'}" placeholder="${d.type==='income'?'Optional':'Required'}"><div id="vendorSugg" class="chips vsugg-row"></div></div>
     <div class="field"><label>Category</label><div class="chips">
-      ${cats.map(c=>`<button class="chip ${d.categoryId===c.id?'active':''}" data-cat="${c.id}" onclick="setDraftCat('${c.id}')">${c.icon||'•'} ${c.name}</button>`).join('')}
+      ${cats.map(c=>`<button class="chip ${d.categoryId===c.id?'active':''}" data-cat="${c.id}" onclick="setDraftCat('${c.id}')">${esc(c.icon||'•')} ${esc(c.name)}</button>`).join('')}
       <button class="chip chip-add" onclick="openInlineAddCat()">＋ New</button>
     </div><div class="sub mt8" id="catAutoHint">${isFresh?catAutoHintHTML():''}</div></div>`;
 
   if(shared && d.type==='expense'){
     html+=`<div class="field"><label>Who paid?</label><div class="chips">
-      ${members.map(m=>`<button class="chip ${d.paidBy===m.uid?'active':''}" onclick="setDraftPayer('${m.uid}')">${m.uid===user.uid?'You':m.name}</button>`).join('')}
+      ${members.map(m=>`<button class="chip ${d.paidBy===m.uid?'active':''}" onclick="setDraftPayer('${m.uid}')">${m.uid===user.uid?'You':esc(m.name)}</button>`).join('')}
     </div></div>
     <div class="field"><label>Split</label><div class="chips">
       <button class="chip ${d.splitType==='equal'?'active':''}" onclick="setSplit('equal')">50 / 50</button>
       <button class="chip ${d.splitType==='full'?'active':''}" onclick="setSplit('full')">Payer covers all</button>
-      <button class="chip ${d.splitType==='forother'?'active':''}" onclick="setSplit('forother')">🙌 ${d.paidBy===user.uid?('Paid for '+esc((members.find(m=>m.uid!==user.uid)||{name:'partner'}).name)):((members.find(m=>m.uid!==user.uid)||{name:'Partner'}).name+' paid for you')}</button>
+      <button class="chip ${d.splitType==='forother'?'active':''}" onclick="setSplit('forother')">🙌 ${d.paidBy===user.uid?('Paid for '+esc((members.find(m=>m.uid!==user.uid)||{name:'partner'}).name)):(esc((members.find(m=>m.uid!==user.uid)||{name:'Partner'}).name)+' paid for you')}</button>
       <button class="chip ${d.splitType==='custom'?'active':''}" onclick="setSplit('custom')">Custom ${CUR_SYMBOL}</button>
       <button class="chip ${d.splitType==='custompct'?'active':''}" onclick="setSplit('custompct')">Custom %</button>
     </div>
-    ${d.splitType==='custom'?`<div class="flex mt8"><span class="muted">Your share ${CUR_SYMBOL}</span><input class="input" style="max-width:130px" type="number" inputmode="decimal" value="${d.customMine}" oninput="addDraft.customMine=this.value;updateSplitHint()"></div>`:''}
-    ${d.splitType==='custompct'?`<div class="flex mt8"><span class="muted">Your share %</span><input class="input" style="max-width:110px" type="number" inputmode="decimal" min="0" max="100" value="${d.customPct}" placeholder="e.g. 60" oninput="addDraft.customPct=this.value;updateSplitHint()"><span class="muted">partner covers the rest</span></div>`:''}
-    <div class="sub mt8" id="splitHint">${splitHintText(d)}</div>
+    ${d.splitType==='custom'?`<div class="flex mt8"><span class="muted">Your share ${CUR_SYMBOL}</span><input class="input" style="max-width:130px" type="number" inputmode="decimal" value="${esc(d.customMine)}" oninput="addDraft.customMine=this.value;updateSplitHint()"></div>`:''}
+    ${d.splitType==='custompct'?`<div class="flex mt8"><span class="muted">Your share %</span><input class="input" style="max-width:110px" type="number" inputmode="decimal" min="0" max="100" value="${esc(d.customPct)}" placeholder="e.g. 60" oninput="addDraft.customPct=this.value;updateSplitHint()"><span class="muted">partner covers the rest</span></div>`:''}
+    <div class="sub mt8" id="splitHint">${esc(splitHintText(d))}</div>
     </div>`;
   }
 
-  html+=`<div class="field"><label>${isRec?'Starts on':(isEdit?'Date':(d.repeat==='none'?'Date':'Starts on'))}</label><input class="input" type="date" value="${d.date}" onchange="addDraft.date=this.value"></div>`;
+  html+=`<div class="field"><label>${isRec?'Starts on':(isEdit?'Date':(d.repeat==='none'?'Date':'Starts on'))}</label><input class="input" type="date" value="${esc(d.date)}" onchange="addDraft.date=this.value"></div>`;
   if(isRec){
     html+=`<div class="field"><label>🔁 Repeat</label><div class="chips">
       ${[['weekly','Weekly'],['biweekly','Every 2 weeks'],['monthly','Monthly'],['yearly','Yearly']].map(([k,lbl])=>`<button class="chip ${d.repeat===k?'active':''}" onclick="setRepeat('${k}')">${lbl}</button>`).join('')}
@@ -3546,7 +3549,7 @@ function renderAddSheet(){
   if(!isRec && (isEdit || d.repeat==='none')){   // receipts belong to a single entry, not a recurring rule
     html+=`<div class="field"><label>🧾 Receipts</label><div id="rcStrip">${receiptStripHTML()}</div></div>`;
   }
-  html+=`<div class="field"><label>Note</label><input class="input" value="${d.note}" oninput="addDraft.note=this.value" placeholder="Optional"></div>
+  html+=`<div class="field"><label>Note</label><input class="input" value="${esc(d.note)}" oninput="addDraft.note=this.value" placeholder="Optional"></div>
     <button class="btn filled block" onclick="saveTx()">${isRec?'Save recurring changes':(isEdit?'Save changes':(d.repeat!=='none'?'Add recurring '+d.type:'Add '+d.type))}</button>`;
   vendorSuggList=[];
   openSheetHTML(html);
@@ -3702,8 +3705,8 @@ function openFavourites(){
       const sub=[catnm, f.vendor].filter(Boolean).join(' · ');
       h+=`<div class="fav-li">
         <button class="fav-tap" onclick="applyFavourite('${f.id}')">
-          <span class="fav-ic">${f.icon||'⭐'}</span>
-          <span class="fav-body"><span class="fav-nm">${f.name}</span><span class="fav-sub">${sub}</span></span>
+          <span class="fav-ic">${esc(f.icon||'⭐')}</span>
+          <span class="fav-body"><span class="fav-nm">${esc(f.name)}</span><span class="fav-sub">${esc(sub)}</span></span>
           <span class="fav-amt">${fmt(f.amount)}</span>
         </button>
         <button class="icon-btn" onclick="delFavourite('${f.id}')" title="Delete" aria-label="Delete favourite">🗑️</button>
@@ -3718,7 +3721,7 @@ function openFavForm(){
   const sp=draftSpace();
   const exp=(sp.categories||[]).filter(c=>c.type==='expense');
   const inc=(sp.categories||[]).filter(c=>c.type==='income');
-  const opts=c=>`<option value="${c.id}">${c.icon||'•'} ${c.name}</option>`;
+  const opts=c=>`<option value="${c.id}">${esc(c.icon||'•')} ${esc(c.name)}</option>`;
   const preCat=addDraft.categoryId||'';
   let sel=`<select id="fvCat" class="input">`;
   if(exp.length) sel+=`<optgroup label="Expense">${exp.map(opts).join('')}</optgroup>`;
@@ -3906,7 +3909,7 @@ function impGuessCat(desc,sp){
 function impCatOptions(sp,selId){
   let o='<option value="">— pick —</option>';
   (sp.categories||[]).filter(c=>c.type==='expense').forEach(c=>{
-    o+=`<option value="${c.id}" ${c.id===selId?'selected':''}>${c.icon} ${c.name}</option>`;
+    o+=`<option value="${c.id}" ${c.id===selId?'selected':''}>${esc(c.icon)} ${esc(c.name)}</option>`;
   });
   return o;
 }
@@ -3970,7 +3973,7 @@ function renderImportMap(keep){
   const st=importState;
   const colOpts=(sel,allowNone)=>{
     let o=allowNone?'<option value="-1">— none —</option>':'';
-    st.headers.forEach((h,i)=>{ o+=`<option value="${i}" ${i===sel?'selected':''}>${h}</option>`; });
+    st.headers.forEach((h,i)=>{ o+=`<option value="${i}" ${i===sel?'selected':''}>${esc(h)}</option>`; });
     return o;
   };
   const m=st.map;
@@ -3999,8 +4002,8 @@ function renderImportMap(keep){
   h+=`<div class="imp-prev"><div class="imp-prev-h">Preview</div>`;
   if(!prev.length){ h+=`<div class="sub">No rows parsed yet — check the columns above.</div>`; }
   prev.forEach(p=>{
-    h+=`<div class="imp-prev-row"><span>${p.date?impDateDisp(p.date):'<span style="color:var(--error)">?date</span>'}</span>
-      <span class="imp-prev-desc">${impCleanVendor(p.desc)||'—'}</span>
+    h+=`<div class="imp-prev-row"><span>${p.date?esc(impDateDisp(p.date)):'<span style="color:var(--error)">?date</span>'}</span>
+      <span class="imp-prev-desc">${esc(impCleanVendor(p.desc)||'—')}</span>
       <span class="${p.type==='income'?'imp-pos':'imp-neg'}">${p.type==='income'?'+':'−'}${fmt(p.amount)}</span></div>`;
   });
   h+=`</div>`;
@@ -4088,7 +4091,7 @@ function renderImportReview(keep){
   const rv=importState.review, base=data.personal;
   const nInc=rv.rows.filter(r=>r.include).length;
   let h=`<div class="grabber"></div><h2>Review &amp; import</h2>
-    <p class="sub">${impDateDisp(rv.minD)} – ${impDateDisp(rv.maxD)} · checked against everything already in Nest.</p>`;
+    <p class="sub">${esc(impDateDisp(rv.minD))} – ${esc(impDateDisp(rv.maxD))} · checked against everything already in Nest.</p>`;
 
   // ── bucket: missing (add these) ──
   h+=`<div class="imp-bucket-h">➕ Not in Nest — add these <span class="imp-count">${rv.rows.length}</span></div>`;
@@ -4104,9 +4107,9 @@ function renderImportReview(keep){
     h+=`<div class="imp-row ${r.include?'':'imp-off'}">
       <button class="imp-chk ${r.include?'on':''}" onclick="importToggleRow(${i})" aria-label="include">${r.include?'✓':''}</button>
       <div class="imp-row-main">
-        <div class="imp-row-top"><span class="imp-row-date">${impDateDisp(r.p.date)}</span>
+        <div class="imp-row-top"><span class="imp-row-date">${esc(impDateDisp(r.p.date))}</span>
           <span class="imp-row-amt ${r.p.type==='income'?'imp-pos':''}">${r.p.type==='income'?'+':'−'}${fmt(r.p.amount)}</span></div>
-        <div class="imp-row-desc">${impCleanVendor(r.p.desc)||'—'}</div>
+        <div class="imp-row-desc">${esc(impCleanVendor(r.p.desc)||'—')}</div>
         <div class="imp-row-ctl">
           ${r.p.type==='expense'
             ? `<select class="imp-cat" onchange="importSetCat(${i},this.value)">${impCatOptions(base,r.categoryId)}</select>`
@@ -4121,7 +4124,7 @@ function renderImportReview(keep){
   if(rv.showMatched){
     if(!rv.matched.length) h+=`<div class="sub" style="padding:4px 2px 8px">None matched.</div>`;
     rv.matched.forEach(mm=>{
-      h+=`<div class="imp-mini"><span>${impDateDisp(mm.p.date)}</span><span class="imp-mini-desc">${impCleanVendor(mm.p.desc)||'—'}</span><span>${mm.p.type==='income'?'+':'−'}${fmt(mm.p.amount)}</span></div>`;
+      h+=`<div class="imp-mini"><span>${esc(impDateDisp(mm.p.date))}</span><span class="imp-mini-desc">${esc(impCleanVendor(mm.p.desc)||'—')}</span><span>${mm.p.type==='income'?'+':'−'}${fmt(mm.p.amount)}</span></div>`;
     });
   }
 
@@ -4132,7 +4135,7 @@ function renderImportReview(keep){
     if(!rv.nestOnly.length) h+=`<div class="sub" style="padding:4px 2px 8px">Nothing — every Nest entry in this range is on the statement.</div>`;
     rv.nestOnly.forEach(n=>{
       const c=catById(n.which==='shared'?data.shared:data.personal, n.t.categoryId);
-      h+=`<div class="imp-mini"><span>${impDateDisp(n.t.date)}</span><span class="imp-mini-desc">${c?c.icon+' ':''}${impCleanVendor(n.t.vendor)||(c?c.name:'—')}${n.which==='shared'?' · 🤝':''}</span><span>${n.t.type==='income'?'+':'−'}${fmt(n.t.amount)}</span></div>`;
+      h+=`<div class="imp-mini"><span>${esc(impDateDisp(n.t.date))}</span><span class="imp-mini-desc">${c?esc(c.icon)+' ':''}${esc(impCleanVendor(n.t.vendor)||(c?c.name:'—'))}${n.which==='shared'?' · 🤝':''}</span><span>${n.t.type==='income'?'+':'−'}${fmt(n.t.amount)}</span></div>`;
     });
   }
 
@@ -4759,7 +4762,7 @@ async function addScanFiles(input){
 function rcRemovePhoto(i){ scanDraft.photos.splice(i,1); rcRender(); }
 function rcPickHTML(){
   const sd=scanDraft, n=sd.photos.length;
-  const thumbs=sd.photos.map((p,i)=>`<div class="rc-thumb"><img src="${p.url}" alt="Photo ${i+1}">
+  const thumbs=sd.photos.map((p,i)=>`<div class="rc-thumb"><img src="${esc(p.url)}" alt="Photo ${i+1}">
       <button class="rc-x" onclick="rcRemovePhoto(${i})" aria-label="Remove photo">✕</button></div>`).join('');
   const seen=lsGet(GEM_NOTE_LS)==='1';
   return `<div class="grabber"></div><h2>🧾 Scan a receipt</h2>
@@ -4960,7 +4963,7 @@ function rcCatChips(dest, curName, fn){
   const cur=String(curName||'').toLowerCase(), seen={};
   return `<div class="field"><label>Category</label><div class="chips">${rcSpaceCats(rcPlan(dest).space).map((c,i)=>{
       const k=String(c.name||'').trim().toLowerCase(); if(seen[k]) return ''; seen[k]=1;
-      return `<button class="chip ${cur===k?'active':''}" onclick="${fn}${i})">${c.icon||'•'} ${esc(c.name)}</button>`; }).join('')}</div></div>`;
+      return `<button class="chip ${cur===k?'active':''}" onclick="${fn}${i})">${esc(c.icon||'•')} ${esc(c.name)}</button>`; }).join('')}</div></div>`;
 }
 function rcTaxChips(it){
   const sd=scanDraft, tx=sd.taxes; if(!tx.length) return '';
@@ -5001,7 +5004,7 @@ function rcReviewHTML(){
     const out=g.dest==='out', unsure=!out&&g.categoryId==='unsure';
     const plan=out?null:rcPlan(g.dest), sp=plan?(plan.space==='shared'?data.shared:data.personal):null;
     const c=(!out&&!unsure)?catById(sp,g.categoryId):null;
-    const gname=out?'Not saved':(unsure?'Needs a category':`${c&&c.icon?c.icon+' ':''}${esc(c?c.name:'?')}`);
+    const gname=out?'Not saved':(unsure?'Needs a category':`${c&&c.icon?esc(c.icon)+' ':''}${esc(c?c.name:'?')}`);
     const gk='g:'+g.key;
     h+=`<div class="sc-grp${out?' out':''}${unsure?' unsure':''}">
       <button class="sc-gh" onclick="rcOpen('${gk}')">
@@ -5022,7 +5025,7 @@ function rcReviewHTML(){
       if(sd.open===ik){
         h+=`<div class="sc-ed">
           <div class="row2"><div class="field"><label>Item</label><input class="input" value="${esc(it.name)}" oninput="rcItem('${it.id}').name=this.value"></div>
-            <div class="field"><label>Price (before tax)</label><input class="input" type="number" step="0.01" inputmode="decimal" value="${it.amount}" onchange="rcSetAmt('${it.id}',this.value)"></div></div>
+            <div class="field"><label>Price (before tax)</label><input class="input" type="number" step="0.01" inputmode="decimal" value="${esc(it.amount)}" onchange="rcSetAmt('${it.id}',this.value)"></div></div>
           ${disc?`<div class="sub mb8">Includes ${money(l.net-l.gross)} of discounts${l.check?' — Nest guessed which item it belongs to':''}.</div>`:''}
           <div class="field"><label>Goes to</label><div class="chips">${rcDestChips(it.dest, `rcSetDest('${it.id}',`)}</div></div>
           ${rcCatChips(it.dest, it.cat, `rcSetCat('${it.id}',`)}
@@ -5039,7 +5042,7 @@ function rcReviewHTML(){
   h+=`<div class="sc-tot"><div class="sc-toth">From the receipt</div>
     ${R.billDiscCents?`<div class="sc-tr"><span>Whole-bill discount (spread over all items)</span><b>${money(R.billDiscCents)}</b></div>`:''}
     <div class="sc-tr"><span>Subtotal</span><input class="input" type="number" step="0.01" inputmode="decimal" value="${sd.subtotal==null?'':sd.subtotal}" placeholder="—" onchange="rcSetTotal('subtotal',this.value)"></div>
-    ${sd.taxes.map((t,k)=>`<div class="sc-tr"><span>${esc(t.label)}${t.flag?` <i class="sc-tax">${esc(t.flag)}</i>`:''}</span><input class="input" type="number" step="0.01" inputmode="decimal" value="${t.amount}" onchange="rcSetTax(${k},this.value)"></div>`).join('')}
+    ${sd.taxes.map((t,k)=>`<div class="sc-tr"><span>${esc(t.label)}${t.flag?` <i class="sc-tax">${esc(t.flag)}</i>`:''}</span><input class="input" type="number" step="0.01" inputmode="decimal" value="${esc(t.amount)}" onchange="rcSetTax(${k},this.value)"></div>`).join('')}
     ${sd.taxes.length?'':`<div class="sc-tr"><span>Tax</span><button class="sc-link" onclick="scanDraft.taxes.push({label:'Tax',flag:'',amount:0.01});rcRender()">add a tax line</button></div>`}
     <div class="sc-tr"><span><b>Total</b></span><input class="input" type="number" step="0.01" inputmode="decimal" value="${sd.total==null?'':sd.total}" placeholder="—" onchange="rcSetTotal('total',this.value)"></div>
     <div class="sc-tr"><span>Amount paid <span class="muted">(optional, with tip)</span></span><input class="input" type="number" step="0.01" inputmode="decimal" value="${esc(sd.paid)}" placeholder="${R.hasTotal?(R.totalCents/100).toFixed(2):'—'}" onchange="scanDraft.paid=this.value;rcRender()"></div>
@@ -5064,7 +5067,7 @@ function rcReviewHTML(){
   const real=kept.filter(e=>e.categoryId!=='unsure');
   h+=`<div class="sc-sum"><div class="sc-toth">Will be saved</div>
     ${real.map(e=>{ const p=rcPlan(e.dest), sp=p.space==='shared'?data.shared:data.personal, c=catById(sp,e.categoryId);
-      return `<div class="sc-tr"><span>${c&&c.icon?c.icon+' ':''}${esc(c?c.name:'?')} <span class="muted">· ${rcPlanText(e.dest)}</span></span><b>${money(e.cents)}</b></div>`; }).join('')||'<div class="sub">Nothing yet.</div>'}
+      return `<div class="sc-tr"><span>${c&&c.icon?esc(c.icon)+' ':''}${esc(c?c.name:'?')} <span class="muted">· ${rcPlanText(e.dest)}</span></span><b>${money(e.cents)}</b></div>`; }).join('')||'<div class="sub">Nothing yet.</div>'}
     ${R.leftOutCents?`<div class="sc-tr muted"><span>Left out</span><span>${money(R.leftOutCents)}</span></div>`:''}
   </div>`;
   const nUns=R.lines.filter(l=>l.dest!=='out'&&l.categoryId==='unsure').length;
@@ -5178,7 +5181,7 @@ function compressImage(file){
 function receiptStripHTML(){
   const d=addDraft, list=d.receipts||[];
   const thumbs=list.map((r,i)=>`<div class="rc-thumb" onclick="openReceiptViewer(${i})">
-      ${r.url ? `<img src="${r.url}" alt="Receipt ${i+1}">` : `<span class="rc-ph">${r.missing?'⚠️':'⏳'}</span>`}
+      ${r.url ? `<img src="${esc(r.url)}" alt="Receipt ${i+1}">` : `<span class="rc-ph">${r.missing?'⚠️':'⏳'}</span>`}
       <button class="rc-x" onclick="event.stopPropagation();removeDraftReceipt(${i})" aria-label="Remove receipt">✕</button>
     </div>`).join('');
   const room=list.length<RECEIPT_MAX;
@@ -5223,7 +5226,7 @@ function openReceiptViewer(i){
   if(!r||!r.url){ toast(r&&r.missing?'This photo isn’t available any more':'Still loading…'); return; }
   let v=document.getElementById('rcViewer');
   if(!v){ v=document.createElement('div'); v.id='rcViewer'; v.className='rc-viewer'; v.onclick=closeReceiptViewer; document.body.appendChild(v); }
-  v.innerHTML=`<img src="${r.url}" alt="Receipt"><button class="rc-close" aria-label="Close">✕</button>`;
+  v.innerHTML=`<img src="${esc(r.url)}" alt="Receipt"><button class="rc-close" aria-label="Close">✕</button>`;
   v.classList.add('show');
 }
 function closeReceiptViewer(){ const v=document.getElementById('rcViewer'); if(v&&v.classList.contains('show')){ v.classList.remove('show'); v.innerHTML=''; return true; } return false; }
@@ -5333,7 +5336,7 @@ function renderSettleSheet(resetAmt, presetAmt){
       ${(!lend&&even>0.005)?`<button class="btn text" style="padding:8px 0;font-size:.82rem" onclick="settleFull()">Pay in full · ${fmt(even)}</button>`:''}
     </div>
     <div class="field"><label>Date</label>
-      <input id="settleDate" class="input" type="date" value="${_settleDate}" max="${today}" oninput="_settleDate=this.value" onchange="_settleDate=this.value"></div>
+      <input id="settleDate" class="input" type="date" value="${esc(_settleDate)}" max="${today}" oninput="_settleDate=this.value" onchange="_settleDate=this.value"></div>
     <div id="settlePrev" class="settle-prev"></div>
     <button class="btn filled block" onclick="recordSettle()">${editing?'Save changes':lend?'Record loan':'Record transfer'}</button>
     ${editing?`<button class="btn outline block" style="margin-top:8px" onclick="cancelSettleEdit()">Cancel edit</button>`:''}
@@ -5422,7 +5425,7 @@ function openSheet(which){
 function sheetSettings(){
   let h=`<div class="grabber"></div><h2>Settings</h2>
     <div class="card" style="box-shadow:none;background:var(--surface-container)">
-      <div class="between"><div><b>${user.name}</b><div class="sub">${user.email||''}</div></div><span class="member-badge">${TEST_MODE?'test':'signed in'}</span></div>
+      <div class="between"><div><b>${esc(user.name)}</b><div class="sub">${esc(user.email||'')}</div></div><span class="member-badge">${TEST_MODE?'test':'signed in'}</span></div>
     </div>`;
   if(activeSpace==='shared'&&data.shared){
     const names=Object.values(data.shared.members||{}).map(m=>esc(m&&m.name||''));
@@ -5473,8 +5476,8 @@ function sheetManageCats(){
     h+=`<div class="tx-day">${type==='expense'?'EXPENSE':'INCOME'} CATEGORIES</div>`;
     cats.forEach(c=>{
       h+=`<div class="tx">
-        <div class="ic">${c.icon||'•'}</div>
-        <div class="mid"><div class="t1">${c.name}${c.pool?' <span class="pool-badge">🏦 POOL</span>':''}</div>
+        <div class="ic">${esc(c.icon||'•')}</div>
+        <div class="mid"><div class="t1">${esc(c.name)}${c.pool?' <span class="pool-badge">🏦 POOL</span>':''}</div>
           ${type==='expense'?`<div class="t2">
             <select onchange="setCatGroup('${c.id}',this.value)" style="border:none;background:transparent;color:var(--on-surface-variant);font-size:.8rem">
               ${Object.entries(GROUPS).map(([k,v])=>`<option value="${k}" ${c.group===k?'selected':''}>${v}</option>`).join('')}
@@ -5509,7 +5512,7 @@ function ecSeedFields(sp,c){
   const memUids=Object.keys((sp&&sp.members)||{});
   if(memUids.length<2){
     return `<div class="field"><label>Balance in this fund today</label>
-      <div class="flex"><span class="muted">${CUR_SYMBOL}</span><input id="ecPoolSeed" class="input" type="number" inputmode="decimal" value="${c.poolSeed!=null&&c.poolSeed!==0?c.poolSeed:''}" placeholder="0"></div>
+      <div class="flex"><span class="muted">${CUR_SYMBOL}</span><input id="ecPoolSeed" class="input" type="number" inputmode="decimal" value="${esc(c.poolSeed!=null&&c.poolSeed!==0?c.poolSeed:'')}" placeholder="0"></div>
       <div class="sub" style="margin-top:6px">What's saved right now. Update this anytime you check your accounts — the fund grows from here by the monthly amount you set in Plan.</div>
     </div>`;
   }
@@ -5522,8 +5525,8 @@ function ecSeedFields(sp,c){
     const nm=(sp.members[uid]&&sp.members[uid].name)||'Member';
     let v=valFor(uid); if(v===0) v='';
     const d=asOfBy[uid];
-    return `<div class="field"><label>${uid===(user&&user.uid)?'Your balance':nm+"&#39;s balance"}</label>
-      <div class="flex"><span class="muted">${CUR_SYMBOL}</span><input id="ecPoolSeed_${uid}" class="input pps" type="number" inputmode="decimal" value="${v}" placeholder="0" oninput="ecPoolTotal()"></div>
+    return `<div class="field"><label>${uid===(user&&user.uid)?'Your balance':esc(nm)+"&#39;s balance"}</label>
+      <div class="flex"><span class="muted">${CUR_SYMBOL}</span><input id="ecPoolSeed_${uid}" class="input pps" type="number" inputmode="decimal" value="${esc(v)}" placeholder="0" oninput="ecPoolTotal()"></div>
       <div class="sub" style="margin-top:6px">${d?'Last set '+fmtAsOf(d):'Not set yet'}</div>
     </div>`;
   }).join('');
@@ -5535,8 +5538,8 @@ function ecPoolTotal(){ let t=0; document.querySelectorAll('#ecPoolFields input.
 function sheetEditCat(id){
   const c=catById(curSpace(),id); if(!c) return '';
   return `<div class="grabber"></div><h2>Edit category</h2>
-    <div class="field"><label>Name</label><input id="ecName" class="input" value="${(c.name||'').replace(/"/g,'&quot;')}" placeholder="e.g. Pet care"></div>
-    <div class="field"><label>Emoji</label><input id="ecIcon" class="input" value="${(c.icon||'').replace(/"/g,'&quot;')}" placeholder="🐾" maxlength="2"></div>
+    <div class="field"><label>Name</label><input id="ecName" class="input" value="${esc(c.name||'')}" placeholder="e.g. Pet care"></div>
+    <div class="field"><label>Emoji</label><input id="ecIcon" class="input" value="${esc(c.icon||'')}" placeholder="🐾" maxlength="2"></div>
     ${c.type==='expense'?`<div class="field"><label>Group</label><select id="ecGroup" class="input">${Object.entries(GROUPS).map(([k,v])=>`<option value="${k}" ${c.group===k?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="field"><label class="switch-row"><span>🏦 Savings pool</span>
       <input type="checkbox" id="ecPool" ${c.pool?'checked':''} onchange="document.getElementById('ecPoolFields').hidden=!this.checked"></label>
@@ -5545,11 +5548,11 @@ function sheetEditCat(id){
     <div id="ecPoolFields" ${c.pool?'':'hidden'}>
       ${ecSeedFields(curSpace(),c)}
       <div class="field"><label>Goal amount <span class="muted">(optional)</span></label>
-        <div class="flex"><span class="muted">${CUR_SYMBOL}</span><input id="ecPoolTarget" class="input" type="number" inputmode="decimal" value="${c.poolTarget!=null&&c.poolTarget!==0?c.poolTarget:''}" placeholder="e.g. 225000"></div>
+        <div class="flex"><span class="muted">${CUR_SYMBOL}</span><input id="ecPoolTarget" class="input" type="number" inputmode="decimal" value="${esc(c.poolTarget!=null&&c.poolTarget!==0?c.poolTarget:'')}" placeholder="e.g. 225000"></div>
         <div class="sub" style="margin-top:6px">Set a finish line to track progress + an ETA. Leave blank for a plain running fund.</div>
       </div>
       <div class="field"><label>Target date <span class="muted">(optional)</span></label>
-        <input id="ecPoolTargetDate" class="input" type="month" value="${c.poolTargetDate||''}">
+        <input id="ecPoolTargetDate" class="input" type="month" value="${esc(c.poolTargetDate||'')}">
         <div class="sub" style="margin-top:6px">When you'd like to reach the goal. Shows whether you're on track at the current pace.</div>
       </div>
     </div>`:''}
