@@ -796,8 +796,16 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 35;
+const APP_VERSION = 36;
 const PATCH_NOTES = [
+  { v:36, ver:'3.2', date:'2026-12-10', title:'Safer sync', notes:[
+    'Edits no longer overwrite each other — if you and your partner change Shared at the same time, both changes are kept.',
+    'Changes made with no signal are kept and synced the next time Nest opens, even if you closed the app.',
+    'A Shared space now holds exactly two people. The invite code disappears once your partner joins.',
+    'Signing out now removes Nest’s copies from that phone (your data stays in the cloud).',
+    'Nest can now be used sideways — handy on a tablet or an unfolded phone.',
+    'Behind the scenes: names you type are always shown safely.'
+  ]},
   { v:35, ver:'3.1', date:'2026-12-09', title:'Smart categories', notes:[
     'Type a store you’ve used before and Nest picks the category you used there last time. It works for Personal and Shared, and for income sources too.',
     'As you type, your past stores show up as chips. Tap one to fill it in, along with its category.',
@@ -3395,7 +3403,7 @@ function joinShared(code){
   // firebase: find space by scanning is expensive; store codes map
   db.ref('inviteCodes/'+code).get().then(snap=>{
     const sid=snap.val();
-    if(!sid || typeof sid!=='string'){ toast('Invalid code'); return; }
+    if(!sid || typeof sid!=='string'){ toast('That code isn’t valid or has already been used'); return; }
     if(data.shared && data.shared.id===sid){ closeSheet(); toast('You’re already in this shared space'); return; }
     // One atomic write: become a member, retire the code (a space holds two people) and point
     // this account at the space. The rules only let a member in while the code is live and only
@@ -3412,7 +3420,7 @@ function joinShared(code){
       closeSheet(); attachShared(sid); render(); toast('Joined!');
     }, err=>{
       console.warn('Nest join failed', err);
-      if(err && err.code==='PERMISSION_DENIED') toast('That code has already been used — ask your partner for a new one');
+      if(err && err.code==='PERMISSION_DENIED') toast('That code has already been used');
       else toast('Couldn’t join — check your connection and try again');
     });
   }).catch(err=>{ console.warn('Nest join lookup failed', err); toast('Couldn’t check that code — check your connection and try again'); });
