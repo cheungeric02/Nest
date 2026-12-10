@@ -1425,7 +1425,26 @@ function attachShared(sid){
     runRecurring(data.shared);
     render();
     if(data.shared) maybeBackup('shared');
+    if(v) retireInviteCode(sid, v);
   });
+}
+// A shared space holds two people. Once it has both, its invite code must stop working (spaces
+// joined before 3.2 kept theirs): a member deletes the code. Tried once per session per code — a
+// denied write would otherwise be undone and retried on every snapshot.
+const _inviteRetireTried={};
+function retireInviteCode(sid, v){
+  if(TEST_MODE || !sid || !v || !v.inviteCode || Object.keys(v.members||{}).length<2) return;
+  const code=String(v.inviteCode), k=sid+'|'+code;
+  if(_inviteRetireTried[k]) return;
+  _inviteRetireTried[k]=true;
+  const clearOwn=()=>db.ref('shared/'+sid+'/inviteCode').set(null).catch(()=>{});
+  try{
+    const upd={}; upd['shared/'+sid+'/inviteCode']=null;
+    if(/^[A-Za-z0-9]+$/.test(code)) upd['inviteCodes/'+code]=null;
+    // if the code entry can't be deleted (it points elsewhere), still clear the space's own copy:
+    // a join needs both to match, so that alone kills the code
+    db.ref().update(upd).catch(clearOwn);
+  }catch(e){ clearOwn(); }
 }
 async function attachSharedIfMember(){
   const snap = await db.ref('users/'+user.uid+'/sharedSpace').get();
@@ -1753,7 +1772,12 @@ function restoreBackup(which, src, day){
     if(!confirm(`Restore the ${bkLabel(day)} backup?\n\nThis replaces your current ${which==='shared'?'Shared':'Personal'} data (${curN} entries) with that snapshot (${snap.txCount||0} entries).\n\nYour current data is backed up first, so you can undo this.`)) return;
     backupNow(which,'before-restore');                 // safety net so a restore is itself reversible
     const restored=normalizeSpace(snap.data);
-    if(which==='shared'){ restored.id = (data.shared&&data.shared.id) || idPartFor('shared'); data.shared=restored; }
+    if(which==='shared'){
+      const cur0=data.shared;
+      restored.id = (cur0&&cur0.id) || idPartFor('shared');
+      if(cur0){ restored.members=Object.assign({}, restored.members, cur0.members); restored.inviteCode=cur0.inviteCode||null; }
+      data.shared=restored;
+    }
     else data.personal=restored;
     logActivity(which,'♻️','Restored a backup','from '+bkLabel(day));
     saveSpace(which,{overwrite:true}); closeSheet(); render(); toast('Restored the '+bkLabel(day)+' backup');
@@ -3342,7 +3366,11 @@ function createShared(){
     updates['shared/'+sid]=stripForSave(sp);
     updates['users/'+user.uid+'/sharedSpace']=sid;
     updates['inviteCodes/'+sp.inviteCode]=sid;
-    db.ref().update(updates);
+    db.ref().update(updates).catch(err=>{
+      console.warn('Nest create shared failed', err);
+      if(data.shared && data.shared.id===sid){ db.ref('shared/'+sid).off(); data.shared=null; render(); }
+      toast('Couldn’t create the shared space — please try again');
+    });
     attachShared(sid); render();
     toast('Shared space created');
   }
@@ -3351,23 +3379,36 @@ function joinShared(code){
   code=(code||'').trim().toUpperCase();
   if(TEST_MODE){
     const s=JSON.parse(localStorage.getItem('nest_shared')||'null');
-    if(s&&s.inviteCode===code){ s.members[user.uid]={name:user.name}; data.shared=normalizeSpace(s); data.shared.id='shared'; logActivity('shared','👋','Joined shared space',''); saveSpace('shared'); closeSheet(); render(); toast('Joined shared space'); }
+    if(s&&s.inviteCode===code){ s.members=s.members||{}; s.members[user.uid]={name:user.name}; s.inviteCode=null; data.shared=normalizeSpace(s); data.shared.id='shared'; logActivity('shared','👋','Joined shared space',''); saveSpace('shared'); closeSheet(); render(); toast('Joined shared space'); }
     else toast('No space with that code (test)');
     return;
   }
+  code=code.replace(/[^A-Z0-9]/g,'');          // codes are letters and digits; also keeps the path valid
+  if(!code){ toast('Invalid code'); return; }
   // firebase: find space by scanning is expensive; store codes map
   db.ref('inviteCodes/'+code).get().then(snap=>{
     const sid=snap.val();
-    if(!sid){ toast('Invalid code'); return; }
-    db.ref('users/'+user.uid+'/sharedSpace').set(sid);
-    const eid=uid();
-    // become a member first, THEN record the join on a child key (so member rules pass, and it
-    // doesn't clobber the shared activity list)
-    db.ref('shared/'+sid+'/members/'+user.uid).set({name:user.name})
-      .then(()=>db.ref('shared/'+sid+'/activity/'+eid).set({id:eid,at:Date.now(),by:user.uid,byName:user.name||'',icon:'👋',action:'Joined shared space',detail:''}))
-      .catch(()=>{});
-    closeSheet(); attachShared(sid); render(); toast('Joined!');
-  });
+    if(!sid || typeof sid!=='string'){ toast('Invalid code'); return; }
+    if(data.shared && data.shared.id===sid){ closeSheet(); toast('You’re already in this shared space'); return; }
+    // One atomic write: become a member, retire the code (a space holds two people) and point
+    // this account at the space. The rules only let a member in while the code is live and only
+    // in the same write that retires it, so a used code is refused and nothing here is written.
+    const updates={};
+    updates['shared/'+sid+'/members/'+user.uid]={name:user.name||'Me'};
+    updates['shared/'+sid+'/inviteCode']=null;
+    updates['inviteCodes/'+code]=null;
+    updates['users/'+user.uid+'/sharedSpace']=sid;
+    return db.ref().update(updates).then(()=>{
+      // now a member: record the join on a child key (doesn't clobber the shared activity list)
+      const eid=uid();
+      db.ref('shared/'+sid+'/activity/'+eid).set({id:eid,at:Date.now(),by:user.uid,byName:user.name||'',icon:'👋',action:'Joined shared space',detail:''}).catch(()=>{});
+      closeSheet(); attachShared(sid); render(); toast('Joined!');
+    }, err=>{
+      console.warn('Nest join failed', err);
+      if(err && err.code==='PERMISSION_DENIED') toast('That code has already been used — ask your partner for a new one');
+      else toast('Couldn’t join — check your connection and try again');
+    });
+  }).catch(err=>{ console.warn('Nest join lookup failed', err); toast('Couldn’t check that code — check your connection and try again'); });
 }
 
 /* =====================================================================
@@ -5380,12 +5421,15 @@ function sheetSettings(){
       <div class="between"><div><b>${user.name}</b><div class="sub">${user.email||''}</div></div><span class="member-badge">${TEST_MODE?'test':'signed in'}</span></div>
     </div>`;
   if(activeSpace==='shared'&&data.shared){
+    const names=Object.values(data.shared.members||{}).map(m=>esc(m&&m.name||''));
+    const code=String(data.shared.inviteCode||'').replace(/[^A-Za-z0-9]/g,'');   // safe inside the inline JS below
     h+=`<div class="card" style="box-shadow:none;background:var(--surface-container)">
-      <h3>🤝 Shared space</h3>
+      <h3>🤝 Shared space</h3>`+(names.length>=2 ? `
+      <div class="sub">Members: ${names.slice(0,-1).join(', ')} &amp; ${names[names.length-1]}</div>` : `
       <div class="sub mb8">Invite code — share this with your partner so they can join:</div>
-      <div class="between"><span style="font-size:1.6rem;font-weight:800;letter-spacing:3px">${data.shared.inviteCode||'—'}</span>
-        <button class="btn tonal" onclick="navigator.clipboard&&navigator.clipboard.writeText('${data.shared.inviteCode||''}');toast('Code copied')">Copy</button></div>
-      <div class="sub mt8">Members: ${Object.values(data.shared.members||{}).map(m=>m.name).join(', ')}</div>
+      <div class="between"><span style="font-size:1.6rem;font-weight:800;letter-spacing:3px">${code||'—'}</span>
+        <button class="btn tonal" onclick="navigator.clipboard&&navigator.clipboard.writeText('${code}');toast('Code copied')">Copy</button></div>
+      <div class="sub mt8">Members: ${names.join(', ')}</div>`)+`
     </div>`;
   }
   h+=`<div class="card" style="box-shadow:none;background:var(--surface-container)">

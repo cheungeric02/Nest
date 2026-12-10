@@ -1,0 +1,56 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "personal": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "shared": {
+      "$sid": {
+        ".read": "auth != null && data.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && (data.child('members').child(auth.uid).exists() || (!data.exists() && newData.child('members').child(auth.uid).exists()))",
+        "members": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('shared').child($sid).child('inviteCode').isString() && root.child('inviteCodes').child(root.child('shared').child($sid).child('inviteCode').val()).val() === $sid && !newData.parent().parent().child('inviteCode').exists()"
+          }
+        },
+        "inviteCode": {
+          ".write": "auth != null && !newData.exists() && data.isString() && root.child('inviteCodes').child(data.val()).val() === $sid && newData.parent().child('members').child(auth.uid).exists()"
+        }
+      }
+    },
+    "inviteCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && !newData.exists()) || (!data.exists() && newData.isString() && newData.parent().parent().child('shared').child(newData.val()).child('members').child(auth.uid).exists() && newData.parent().parent().child('shared').child(newData.val()).child('inviteCode').val() === $code) || (data.isString() && !newData.exists() && (root.child('shared').child(data.val()).child('members').child(auth.uid).exists() || newData.parent().parent().child('shared').child(data.val()).child('members').child(auth.uid).exists())))"
+      }
+    },
+    "receipts": {
+      "personal": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      },
+      "shared": {
+        "$sid": {
+          ".read": "auth != null && root.child('shared').child($sid).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('shared').child($sid).child('members').child(auth.uid).exists()"
+        }
+      }
+    },
+    "backups": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}
