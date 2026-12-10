@@ -1263,13 +1263,14 @@ let saveState = 'idle';              // idle | saving | saved | offline | error
 let _rulesHinted = false;            // only nag once about backup rules
 // Safer sync (merge-on-save, see mergeSpace). syncBase = each space as last received from /
 // confirmed by the cloud (normalized deep clone): the "base" of the three-way merge. It stays null
-// until this session's first snapshot, so a save made before then merges as a plain union and
-// can never delete anything from the cloud.
+// until this session's first snapshot (or the device copy, see attachPersonal), so a save merged
+// against a null base is a plain union and can never delete anything from the cloud.
 let syncBase = { personal:null, shared:null };
 let syncQueue = { personal:[], shared:[] };      // this device's cloud saves not settled yet, in order: {idp, epoch, prev, base0, via, failed, local0, out, seq}
 let syncSeq = { personal:0, shared:0 };          // counts cloud snapshots received (tells a save whether a newer one arrived)
 let syncEpoch = { personal:0, shared:0 };        // bumped by an overwrite (restore): older merge-saves then stand down
 let syncReplay = { personal:null, shared:null }; // edits the last session never synced, replayed on the first snapshot
+let syncLoaded = { personal:false, shared:false }; // space holds real data this session (first snapshot, or this device's copy): saves wait for it
 let _offlineSyncToasted = false;
 let _attachedSharedSid = null;                   // shared space whose listener is on (sign-out detaches it)
 const BACKUP_KEEP_CLOUD = 30;        // daily cloud snapshots retained
@@ -1403,7 +1404,9 @@ function doSignIn(){
     });
 }
 function attachPersonal(){
+  syncLoaded.personal=false;
   syncBase.personal=null; syncReplay.personal=captureReplay('personal', user.uid);  // before any save can touch the mirror
+  loadDeviceCopy();
   db.ref('personal/'+user.uid).on('value',snap=>{
     const v=snap.val();
     if(v){ applyCloudSnapshot('personal', v, user.uid); }
@@ -1412,6 +1415,7 @@ function attachPersonal(){
       // Cloud is empty. Before seeding a blank budget (which would overwrite the cloud),
       // check for an on-device copy — if one exists, the cloud was likely wiped: recover it.
       const m=readMirror('personal');
+      syncLoaded.personal=true;
       if(m){ data.personal=normalizeSpace(m.sp); saveSpace('personal',{overwrite:true}); toast('⚠️ Cloud was empty — recovered your budget from this device’s backup'); }
       else { data.personal=seedFirstTime('personal'); db.ref('personal/'+user.uid).set(stripForSave(data.personal)); }
     }
@@ -1428,6 +1432,7 @@ function attachShared(sid){
   if(!sid) return;
   db.ref('shared/'+sid).off();
   _attachedSharedSid=sid;
+  syncLoaded.shared=false;
   syncBase.shared=null; syncReplay.shared=captureReplay('shared', sid);
   db.ref('shared/'+sid).on('value',s=>{
     const v=s.val();
@@ -1507,6 +1512,24 @@ function captureReplay(which,idp){
   const m=readMirror(which,idp);
   return m ? { base:readBase(which,idp), sp:normalizeSpace(m.sp) } : null;
 }
+// On open, show this device's copy of the Personal budget until the cloud answers (on an offline
+// start that is not until the connection is back), so edits are made on top of real data and
+// never on the blank placeholder. The merge base is kept consistent with it: with edits the last
+// session never synced, the base those were made against; otherwise the copy itself, so a later
+// merge only carries what is edited on top of it. No copy: saves wait for the first snapshot.
+function loadDeviceCopy(){
+  const uid0=user.uid, rp=syncReplay.personal;
+  let sp=null;
+  if(rp){ sp=rp.sp; syncBase.personal=rp.base ? JSON.parse(JSON.stringify(rp.base)) : null; }
+  else {
+    const m=readMirror('personal', uid0);
+    if(m){ sp=normalizeSpace(m.sp); setSyncBase('personal', uid0, sp); }
+  }
+  if(!sp) return;
+  data.personal=normalizeSpace(JSON.parse(JSON.stringify(sp)));   // own objects: the replay keeps rp.sp as it was
+  syncLoaded.personal=true;
+  render();
+}
 // A cloud snapshot arrived for a space. Normally adopt it as-is. While this device has edits the
 // cloud hasn't confirmed yet, merge it under them instead (the screen never flips back to old
 // values). On the first snapshot after load, replay edits the last session never synced.
@@ -1540,6 +1563,7 @@ function applyCloudSnapshot(which,v,idp){
   if(which==='shared') next.id=idp;
   setSyncBase(which, idp, remote);
   if(which==='shared') data.shared=next; else data.personal=next;
+  syncLoaded[which]=true;
   if(replayed){
     saveSpace(which);
     if(!_offlineSyncToasted){ _offlineSyncToasted=true; toast('Synced changes you made offline'); }
@@ -1567,6 +1591,10 @@ function saveSpace(which, opts){
     else lsSet('nest_shared', JSON.stringify(sp));
     return Promise.resolve();
   }
+  // 0) nothing is saved until the space holds real data this session (first snapshot, or this
+  // device's copy): a save of the blank placeholder plus an edit, replayed later, would delete
+  // the whole budget. The snapshot then replaces the edit; the toast comes after the caller's own.
+  if(!syncLoaded[which]){ setTimeout(()=>{ if(user) toast('Still loading your budget…'); },0); return Promise.resolve(); }
   // 1) device-side safety net FIRST — survives a failed or offline cloud write
   writeMirror(which, sp);
   // 2) cloud write with honest status
@@ -1574,8 +1602,12 @@ function saveSpace(which, opts){
   const idp = idPartFor(which);
   setPending(which, idp, true);          // cleared when the cloud confirms; replayed on next load if the app closes first
   setSaveState(isOnline?'saving':'offline');
+  // live: not signed out (or replaced by a restore) since this save started — only then may it
+  // touch the save dot, the pending flag or show a toast (the sign-in screen must stay quiet)
+  const live=()=>entry.epoch===syncEpoch[which] && !!user;
   const onErr=err=>{
     if(err && err.message==='set') return;   // a restore (overwrite) replaced this save — not a failure
+    if(!live()) return;
     setSaveState('error');
     console.warn('Nest save failed', err);
     toast('⚠️ Couldn’t save to the cloud — a copy is safe on this device'+((err&&err.code==='PERMISSION_DENIED')?' (check Firebase rules)':''));
@@ -1601,7 +1633,7 @@ function saveSpace(which, opts){
   // the listener has done the merge and set the base, and the save must not roll them back.
   const fresh=()=>syncSeq[which]===entry.seq && idPartFor(which)===idp;
   const done=keepPending=>{              // the cloud confirmed this save
-    if(!keepPending && !syncOpen(which,idp).length){ setPending(which, idp, false); setSaveState('saved'); }
+    if(!keepPending && live() && !syncOpen(which,idp).length){ setPending(which, idp, false); setSaveState('saved'); }
     maybeBackup(which);
   };
   try{
@@ -1777,11 +1809,24 @@ function sheetBackupsHTML(which, cloud, local, state){
   return h;
 }
 function restoreBackup(which, src, day){
+  // A restore replaces the cloud copy, so it needs the cloud: offline it could be lost if the app
+  // closed before it synced. It also needs the space loaded (saves wait for that).
+  const refused=()=>{
+    if(!TEST_MODE && !isOnline){ toast('You’re offline — reconnect to restore a backup'); return true; }
+    if(!TEST_MODE && !syncLoaded[which]){ toast('Still loading your budget…'); return true; }
+    return false;
+  };
+  if(refused()) return;
+  // signed out (or another restore) while a cloud backup was loading: drop it quietly
+  const ep0=syncEpoch[which], uid0=user&&user.uid;
+  const stale=()=>syncEpoch[which]!==ep0 || !user || user.uid!==uid0;
   const apply=(snap)=>{
+    if(stale()) return;
     if(!snap||!snap.data){ toast('That backup looks empty'); return; }
     const cur=which==='shared'?data.shared:data.personal;
     const curN=asArray(cur&&cur.transactions).length;
     if(!confirm(`Restore the ${bkLabel(day)} backup?\n\nThis replaces your current ${which==='shared'?'Shared':'Personal'} data (${curN} entries) with that snapshot (${snap.txCount||0} entries).\n\nYour current data is backed up first, so you can undo this.`)) return;
+    if(stale() || refused()) return;
     backupNow(which,'before-restore');                 // safety net so a restore is itself reversible
     const restored=normalizeSpace(snap.data);
     if(which==='shared'){
@@ -1795,7 +1840,7 @@ function restoreBackup(which, src, day){
     saveSpace(which,{overwrite:true}); closeSheet(); render(); toast('Restored the '+bkLabel(day)+' backup');
   };
   if((src==='local'||src==='both')){ const b=listLocalBackups(which).find(x=>x.day===day); if(b){ apply(b); return; } }
-  db.ref(backupBase(which)+'/'+day).get().then(s=>apply(s.val())).catch(()=>toast('Couldn’t load that backup'));
+  db.ref(backupBase(which)+'/'+day).get().then(s=>apply(s.val())).catch(()=>{ if(!stale()) toast('Couldn’t load that backup'); });
 }
 
 /* normalize: guard against Firebase dropping empty arrays/objects */
@@ -5686,6 +5731,7 @@ function doSignOut(){
   syncSeq={ personal:0, shared:0 };
   syncEpoch={ personal:syncEpoch.personal+1, shared:syncEpoch.shared+1 };
   syncReplay={ personal:null, shared:null };
+  syncLoaded={ personal:false, shared:false };
   _offlineSyncToasted=false;
   Object.keys(_rcptCache).forEach(k=>{ delete _rcptCache[k]; });
   activeSpace='personal';
