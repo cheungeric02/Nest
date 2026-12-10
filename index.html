@@ -1263,6 +1263,7 @@ let syncSeq = { personal:0, shared:0 };          // counts cloud snapshots recei
 let syncEpoch = { personal:0, shared:0 };        // bumped by an overwrite (restore): older merge-saves then stand down
 let syncReplay = { personal:null, shared:null }; // edits the last session never synced, replayed on the first snapshot
 let _offlineSyncToasted = false;
+let _attachedSharedSid = null;                   // shared space whose listener is on (sign-out detaches it)
 const BACKUP_KEEP_CLOUD = 30;        // daily cloud snapshots retained
 const BACKUP_KEEP_LOCAL = 7;         // on-device snapshots retained
 
@@ -1418,6 +1419,7 @@ function attachPersonal(){
 function attachShared(sid){
   if(!sid) return;
   db.ref('shared/'+sid).off();
+  _attachedSharedSid=sid;
   syncBase.shared=null; syncReplay.shared=captureReplay('shared', sid);
   db.ref('shared/'+sid).on('value',s=>{
     const v=s.val();
@@ -1447,7 +1449,9 @@ function retireInviteCode(sid, v){
   }catch(e){ clearOwn(); }
 }
 async function attachSharedIfMember(){
-  const snap = await db.ref('users/'+user.uid+'/sharedSpace').get();
+  const uid0=user.uid;
+  const snap = await db.ref('users/'+uid0+'/sharedSpace').get();
+  if(!user || user.uid!==uid0) return;   // signed out while waiting
   attachShared(snap.val());
 }
 function seedFirstTime(which){
@@ -5629,7 +5633,63 @@ function exportData(){
   toast('Backup downloaded');
 }
 function resetTest(){ if(!confirm('Reset ALL test data (personal + shared)?'))return; lsDel('nest_personal_u1'); lsDel('nest_personal_u2'); lsDel('nest_shared'); loadTestData(); closeSheet(); activeSpace='personal'; render(); toast('Test data reset'); }
-function doSignOut(){ if(auth) auth.signOut(); closeSheet(); }
+// Sign-out removes Nest's copies of the budget from this device (the cloud keeps everything).
+// Pure: which of these storage keys belong to the signed-in account's data. Theme, tutorial and
+// other UI preferences (and the Gemini model choice) stay.
+const SIGNOUT_KEY_PREFIXES=['nest_mirror_','nest_localbk_','nest_base_','nest_pending_','nest_lastbackup_'];
+function signOutKeysToRemove(keys){
+  const out=[];
+  (keys||[]).forEach(k=>{
+    if(typeof k!=='string' || out.indexOf(k)>=0) return;
+    if(k==='nest_geminiKey' || SIGNOUT_KEY_PREFIXES.some(p=>k.indexOf(p)===0)) out.push(k);
+  });
+  return out;
+}
+function deviceStoreKeys(){
+  const ks=Object.keys(_mem);
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k!=null) ks.push(k); } }catch(e){}
+  return ks;
+}
+function doSignOut(){
+  const keys=signOutKeysToRemove(deviceStoreKeys());
+  const unsynced = syncQueue.personal.length>0 || syncQueue.shared.length>0 ||
+    keys.some(k=>k.indexOf('nest_pending_')===0 && (lsGet(k)==='1' || _mem[k]==='1'));
+  const msg = unsynced
+    ? "You have changes that haven't reached the cloud yet. Sign out anyway? They will be lost."
+    : "Sign out? Nest's copies of your budget on this phone will be removed. Everything stays safe in the cloud.";
+  if(!confirm(msg)) return;
+  // 1) stop listening first, so a late snapshot can't refill memory or the device mirror
+  if(!TEST_MODE && db){
+    try{ if(user) db.ref('personal/'+user.uid).off(); }catch(e){}
+    try{ if(data.shared && data.shared.id) db.ref('shared/'+data.shared.id).off(); }catch(e){}
+    try{ if(_attachedSharedSid) db.ref('shared/'+_attachedSharedSid).off(); }catch(e){}
+  }
+  unsub.forEach(f=>{ try{ f(); }catch(e){} }); unsub=[];
+  _attachedSharedSid=null;
+  // 2) remove this account's data from the device
+  keys.forEach(k=>{ lsDel(k); delete _mem[k]; });
+  // 3) forget it in memory: a different account signing in next must not inherit any of it.
+  // Epochs are bumped (not zeroed) so a save still in flight stands down when it lands.
+  syncBase={ personal:null, shared:null };
+  syncQueue={ personal:[], shared:[] };
+  syncSeq={ personal:0, shared:0 };
+  syncEpoch={ personal:syncEpoch.personal+1, shared:syncEpoch.shared+1 };
+  syncReplay={ personal:null, shared:null };
+  _offlineSyncToasted=false;
+  Object.keys(_rcptCache).forEach(k=>{ delete _rcptCache[k]; });
+  activeSpace='personal';
+  closeSheet();
+  if(TEST_MODE){
+    // no Firebase in test mode: the fake user stays signed in, so reload their test budget
+    loadTestData(); render(); toast('Signed out — this device’s copies were removed');
+    return;
+  }
+  data={ personal:blankSpace(), shared:null };
+  user=null;                             // late save callbacks then find no account and stand down
+  setSaveState('idle');
+  const done=()=>showSignIn();
+  try{ if(auth) auth.signOut().then(done, done); else done(); }catch(e){ done(); }
+}
 
 /* =====================================================================
    SHEET plumbing
