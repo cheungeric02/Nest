@@ -59,6 +59,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
+html{background:var(--surface)}
 body{
   font-family:'Segoe UI',Roboto,system-ui,-apple-system,sans-serif;
   background:var(--surface); color:var(--on-surface);
@@ -796,9 +797,10 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 37;
+const APP_VERSION = 38;
 const PATCH_NOTES = [
-  { v:37, ver:'3.2', date:'2026-12-16', title:'Safer sync', notes:[
+  { v:38, ver:'3.2', date:'2026-12-16', title:'Safer sync', notes:[
+    'No more white flash at the bottom of the screen when the keyboard opens.',
     'Receipt scans are faster — Gemini now spends less time thinking before it reads. The review screen shows how long the read took.',
     'Edits no longer overwrite each other — if you and your partner change Shared at the same time, both changes are kept.',
     'Changes made with no signal are kept and synced the next time Nest opens, even if you closed the app.',
