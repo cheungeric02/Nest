@@ -797,9 +797,10 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 38;
+const APP_VERSION = 39;
 const PATCH_NOTES = [
-  { v:38, ver:'3.2', date:'2026-12-16', title:'Safer sync', notes:[
+  { v:39, ver:'3.2', date:'2026-12-16', title:'Safer sync', notes:[
+    'Receipt scanning sticks with Gemini 3.6 Flash, which reads receipts about twice as fast as 3.8. Test key no longer switches you to the newest model.',
     'No more white flash at the bottom of the screen when the keyboard opens.',
     'Receipt scans are faster — Gemini now spends less time thinking before it reads. The review screen shows how long the read took.',
     'Edits no longer overwrite each other — if you and your partner change Shared at the same time, both changes are kept.',
@@ -4608,9 +4609,14 @@ function rcCompute(scan){
 const GEM_KEY_LS='nest_geminiKey', GEM_MODEL_LS='nest_geminiModel', GEM_NOTE_LS='nest_scanNoteSeen';
 const GEM_BASE='https://generativelanguage.googleapis.com/v1beta/';
 const GEM_FALLBACK_MODEL='gemini-2.5-flash';
+// 3.6 Flash reads receipts about twice as fast as 3.8 (37 s vs 77 s+ on the same receipt, Dec 2026),
+// so new setups use it and Test key no longer jumps to the newest model.
+const GEM_PREFERRED_MODEL='gemini-3.6-flash';
 const GEM_ALT_MODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-lite-latest'];
 function gemKey(){ return (lsGet(GEM_KEY_LS)||'').trim(); }
 function gemModel(){ return (lsGet(GEM_MODEL_LS)||'').trim(); }
+// One-time (build 39): phones that Test key had moved to slow 3.8 go back to 3.6.
+if(!lsGet('nest_gemModelFix39')){ if(gemModel()==='gemini-3.8-flash') lsSet(GEM_MODEL_LS, GEM_PREFERRED_MODEL); lsSet('nest_gemModelFix39','1'); }
 function rcError(kind,msg){ const e=new Error(msg||kind); e.kind=kind; return e; }
 // Speed: Gemini 3+ "thinks" deeply by default, which is most of a scan's wait.
 // Low is plenty for reading a receipt. 2.5 models use a token budget instead;
@@ -4662,6 +4668,9 @@ async function gemPickModel(key){
     asArray(j.models).forEach(m=>{ if(asArray(m.supportedGenerationMethods).includes('generateContent')) names.push(String(m.name||'').replace(/^models\//,'')); });
     tok=j.nextPageToken||''; if(!tok) break;
   }
+  const cur=gemModel();
+  if(cur && names.includes(cur)) return cur;                                   // keep the model that's already working
+  if(names.includes(GEM_PREFERRED_MODEL)){ lsSet(GEM_MODEL_LS, GEM_PREFERRED_MODEL); return GEM_PREFERRED_MODEL; }
   const ver=n=>{ const m=n.match(/^gemini-(\d+(?:\.\d+)?)-/); return m?parseFloat(m[1]):0; };
   const plain=names.filter(n=>/^gemini-\d+(\.\d+)?-flash$/.test(n)).sort((a,b)=>ver(b)-ver(a));
   const loose=names.filter(n=>/^gemini-.*flash/.test(n) && !/lite|image|tts|live|audio|native|exp|robot|computer/.test(n))
@@ -4743,7 +4752,7 @@ function gemSettingsCardHTML(){
         <button class="btn outline" onclick="gemRemoveKey()">Remove key</button>
       </div>
       <details class="sc-adv"><summary>Advanced</summary>
-        <div class="sub mb8 mt8">Model name — leave it alone unless Google renames it. Test key picks a current one for you.</div>
+        <div class="sub mb8 mt8">Model name — leave it alone unless Google renames it. Test key keeps this one if Google still offers it.</div>
         <div class="flex" style="gap:8px"><input class="input" id="gemModelIn" value="${esc(m)}" placeholder="${GEM_FALLBACK_MODEL}" autocapitalize="off" spellcheck="false">
         <button class="btn tonal" onclick="gemSaveModel()">Save</button></div>
       </details>`;
@@ -4914,7 +4923,7 @@ async function rcRead(){
   const t0=Date.now();
   try{
     const first=gemModel()||GEM_FALLBACK_MODEL;
-    let j=null, last=null, tried=[], listed=null, attempts=0, used='';
+    let j=null, last=null, tried=[], listed=null, attempts=0, used='', firstGone=false;
     const plain=new Set();          // models that refused the thinking setting
     const bodyFor=m=>{ const t=!plain.has(m)&&gemThinking(m);
       return t?Object.assign({},body,{generationConfig:Object.assign({},body.generationConfig,{thinkingConfig:t})}):body; };
@@ -4925,10 +4934,11 @@ async function rcRead(){
       const model=queue[qi]; tried.push(model);
       for(let rep=0; rep<3 && attempts<8; rep++){
         attempts++;
-        try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', bodyFor(model)); used=model; if(model!==gemModel()) lsSet(GEM_MODEL_LS, model); last=null; break; }
+        try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', bodyFor(model)); used=model; if(model!==gemModel() && (firstGone||!gemModel())) lsSet(GEM_MODEL_LS, model); /* only switch for good if the saved model is gone */ last=null; break; }
         catch(e){
           if(e.kind==='other' && /think/i.test(e.message||'') && !plain.has(model)){ plain.add(model); continue; }   // retry without the setting
           if(!['overloaded','busy','model'].includes(e.kind)) throw e;
+          if(e.kind==='model' && model===first) firstGone=true;
           if(!last || last.kind==='model' || (e.kind==='overloaded' && last.kind==='busy')) last=e;
           if(e.kind!=='overloaded' || rep===2) break;                 // overloaded: wait and retry the same model
           if(scanDraft!==sd) return;
