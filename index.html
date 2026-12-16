@@ -796,9 +796,10 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 36;
+const APP_VERSION = 37;
 const PATCH_NOTES = [
-  { v:36, ver:'3.2', date:'2026-12-10', title:'Safer sync', notes:[
+  { v:37, ver:'3.2', date:'2026-12-16', title:'Safer sync', notes:[
+    'Receipt scans are faster — Gemini now spends less time thinking before it reads. The review screen shows how long the read took.',
     'Edits no longer overwrite each other — if you and your partner change Shared at the same time, both changes are kept.',
     'Changes made with no signal are kept and synced the next time Nest opens, even if you closed the app.',
     'A Shared space now holds exactly two people. The invite code disappears once your partner joins.',
@@ -4609,6 +4610,15 @@ const GEM_ALT_MODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash
 function gemKey(){ return (lsGet(GEM_KEY_LS)||'').trim(); }
 function gemModel(){ return (lsGet(GEM_MODEL_LS)||'').trim(); }
 function rcError(kind,msg){ const e=new Error(msg||kind); e.kind=kind; return e; }
+// Speed: Gemini 3+ "thinks" deeply by default, which is most of a scan's wait.
+// Low is plenty for reading a receipt. 2.5 models use a token budget instead;
+// unknown names (e.g. gemini-flash-latest) keep Google's default.
+function gemThinking(model){
+  const m=String(model||'').match(/^gemini-(\d+(?:\.\d+)?)-/), v=m?parseFloat(m[1]):0;
+  if(v>=3) return {thinkingLevel:'low'};
+  if(v>=2.5) return /-lite/.test(model)?null:{thinkingBudget:1024};   // 2.5 Lite doesn't think by default
+  return null;
+}
 async function gemFetch(path, body, key){
   if(navigator.onLine===false) throw rcError('offline');
   const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(), 90000);
@@ -4899,9 +4909,13 @@ async function rcRead(){
   const cats=rcAllCatNames();
   const body={ contents:[{ role:'user', parts:[{text:rcPrompt(cats)}].concat(sd.photos.map(p=>({inlineData:{mimeType:'image/jpeg', data:String(p.big||p.url).split(',')[1]}}))) }],
     generationConfig:{ temperature:0, responseMimeType:'application/json', responseSchema:rcSchema(cats) } };
+  const t0=Date.now();
   try{
     const first=gemModel()||GEM_FALLBACK_MODEL;
-    let j=null, last=null, tried=[], listed=null, attempts=0;
+    let j=null, last=null, tried=[], listed=null, attempts=0, used='';
+    const plain=new Set();          // models that refused the thinking setting
+    const bodyFor=m=>{ const t=!plain.has(m)&&gemThinking(m);
+      return t?Object.assign({},body,{generationConfig:Object.assign({},body.generationConfig,{thinkingConfig:t})}):body; };
     const queue=[first];
     const more=async()=>{ if(listed) return; listed=[]; try{ listed=await gemFlashModels(); }catch(e){}
       listed.concat(GEM_ALT_MODELS).forEach(n=>{ if(n && !queue.includes(n)) queue.push(n); }); };
@@ -4909,8 +4923,9 @@ async function rcRead(){
       const model=queue[qi]; tried.push(model);
       for(let rep=0; rep<3 && attempts<8; rep++){
         attempts++;
-        try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', body); if(model!==gemModel()) lsSet(GEM_MODEL_LS, model); last=null; break; }
+        try{ j=await gemFetch('models/'+encodeURIComponent(model)+':generateContent', bodyFor(model)); used=model; if(model!==gemModel()) lsSet(GEM_MODEL_LS, model); last=null; break; }
         catch(e){
+          if(e.kind==='other' && /think/i.test(e.message||'') && !plain.has(model)){ plain.add(model); continue; }   // retry without the setting
           if(!['overloaded','busy','model'].includes(e.kind)) throw e;
           if(!last || last.kind==='model' || (e.kind==='overloaded' && last.kind==='busy')) last=e;
           if(e.kind!=='overloaded' || rep===2) break;                 // overloaded: wait and retry the same model
@@ -4932,6 +4947,7 @@ async function rcRead(){
     let r=null; try{ r=JSON.parse(text); }catch(e){}
     if(!r || r.notReceipt || !asArray(r.items).length) throw rcError('unreadable');
     rcLoadResult(r, cats);
+    sd.readSecs=Math.max(1,Math.round((Date.now()-t0)/1000)); sd.readModel=used;
     sd.status='review'; rcRender(); buzz(12);
   }catch(e){
     if(scanDraft!==sd) return;
@@ -5040,6 +5056,7 @@ function rcReviewHTML(){
   const dw=rcDateWarn(sd.date);
   let h=`<div class="grabber"></div>
     <div class="between"><h2 style="margin:0">🧾 Review receipt</h2><button class="btn text" onclick="rcStartOver()">Start over</button></div>
+    ${sd.readSecs?`<div class="sub" style="margin:2px 0 8px">⏱ Read in ${sd.readSecs} s${sd.readModel?' · '+esc(sd.readModel):''}</div>`:''}
     <div class="row2 mt8">
       <div class="field"><label>Store</label><input class="input" value="${esc(sd.store)}" oninput="scanDraft.store=this.value" placeholder="Required"></div>
       <div class="field"><label>Date</label><input class="input" type="date" value="${esc(sd.date)}" onchange="scanDraft.date=this.value;rcRender()"></div>
