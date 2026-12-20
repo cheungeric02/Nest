@@ -797,9 +797,13 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 39;
+const APP_VERSION = 40;
 const PATCH_NOTES = [
-  { v:39, ver:'3.2', date:'2026-12-16', title:'Safer sync', notes:[
+  { v:40, ver:'3.2', date:'2026-12-20', title:'Safer sync', notes:[
+    'Plan now asks how often you’re paid — weekly, every 2 weeks, twice a month or monthly — so your monthly income is right.',
+    'Home reminds you to add your paycheque as repeating income, with one tap to set it up.',
+    'Creating a Shared space now shows the invite code straight away, with a Share button to send it to your partner.',
+    'A shorter welcome tour for new people.',
     'Receipt scanning sticks with Gemini 3.6 Flash, which reads receipts about twice as fast as 3.8. Test key no longer switches you to the newest model.',
     'No more white flash at the bottom of the screen when the keyboard opens.',
     'Receipt scans are faster — Gemini now spends less time thinking before it reads. The review screen shows how long the read took.',
@@ -950,37 +954,21 @@ function maybeShowWhatsNew(){
    then replayable any time from Settings. UI + localStorage only — never writes data. */
 const TUTORIAL_KEY = 'nest_tutorialDone';
 const TUTORIAL_STEPS = [
-  { art:'🪺', title:'Welcome to Nest', lead:'A simple budget for you — and for the two of you together. Here’s a 1-minute tour.', pts:[
-    ['🧍','<b>Personal</b> is your own budget. Only you can see it.'],
-    ['🤝','<b>Shared</b> is a joint budget with your partner — rent, groceries, dates.'],
-    ['👆','Switch between them with the toggle at the top of the screen.'] ] },
-  { art:'＋', title:'Add spending in seconds', lead:'Tap the big ＋ button at the bottom whenever you spend or get paid.', pts:[
-    ['🔢','Type the amount on the keypad — it’s a calculator too, so <b>(12.50 + 8) × 2</b> or <b>45 + 15%</b> just work.'],
-    ['🏷️','Pick a category, and add where you spent it. Nest learns your usual stores.'],
-    ['🧾','Snap up to 3 receipt photos with the camera, or pick them from your gallery.'],
-    ['🔁','Rent or a bill every month? Set <b>Repeat</b> and Nest adds it for you on schedule.'] ] },
-  { art:'🎯', title:'Plan your month', lead:'The Plan tab is where you set up your budget.', pts:[
-    ['💵','Enter your take-home <b>paycheque</b> (every 2 weeks). Nest works out your monthly income.'],
-    ['💡','It then suggests budgets for each category using the <b>50 / 30 / 20</b> guideline — needs, wants, savings.'],
-    ['🎯','Set a <b>monthly savings goal</b> and watch the ring fill up on Home.'] ] },
-  { art:'📊', title:'See where it goes', lead:'Home, Activity and Insights show how your month is going.', pts:[
-    ['🏠','<b>Home</b> shows what’s left to spend this month and how you’re doing on savings.'],
-    ['📋','<b>Activity</b> lists every transaction — tap one to edit it or see its receipts.'],
-    ['📊','<b>Insights</b> breaks down spending by category and month so you can spot trends.'] ] },
-  { art:'🤝', title:'Budget together', lead:'Tap Shared at the top to set up a joint budget.', pts:[
-    ['✨','One of you taps <b>Create a shared space</b>, then shares the <b>invite code</b> from ⚙️ Settings.'],
-    ['🔑','The other taps <b>Join with an invite code</b>. Each of you signs in with your own Google account.'],
-    ['➗','Split shared costs 50/50 or any %, and Nest keeps a running “who owes who”.'],
-    ['💸','<b>Settle up</b> when one of you pays the other back, or record when one of you <b>lends</b> money.'] ] },
-  { art:'💳', title:'Never miss a card payment', lead:'Tell Nest when your credit cards are due and it reminds you.', pts:[
-    ['📅','Give each card a nickname and the day of the month it’s due.'],
-    ['🔔','Home shows a reminder <b>a week before</b>, <b>the day before</b> and <b>on the day</b>.'],
-    ['📲','Add each card to your phone’s calendar so you get alerts even when Nest is closed.'],
+  { art:'🪺', title:'Welcome to Nest', lead:'A simple budget for you — and for the two of you together. Four quick cards.', pts:[
+    ['🧍','<b>Personal</b> is just yours. <b>Shared</b> is a joint budget with your partner.'],
+    ['👆','Switch between them with the toggle at the top.'] ] },
+  { art:'＋', title:'Add spending in seconds', lead:'Tap the big ＋ whenever you spend or get paid.', pts:[
+    ['🔢','The keypad is a calculator too — <b>45 + 15%</b> just works.'],
+    ['🧾','<b>Scan a receipt</b> and Nest fills it in for you.'],
+    ['🔁','Rent or bills? Set <b>Repeat</b> and Nest adds them on schedule.'] ] },
+  { art:'🎯', title:'Plan your month', lead:'Next you’ll set up your budget on the Plan tab.', pts:[
+    ['💵','Enter your take-home <b>paycheque</b> and how often you’re paid. Nest suggests a budget for every category.'],
+    ['➕','Then add your paycheque on ＋ as repeating <b>Income</b>, so Home counts it every payday.'] ] },
+  { art:'🤝', title:'A few handy extras', lead:'Worth knowing before you start.', pts:[
+    ['🤝','Tap <b>Shared</b> → <b>Create a shared space</b>, then send your partner the invite code.'],
+    ['💳','Nest reminds you before each credit card is due.'],
+    ['📲','On your phone: browser menu → <b>Add to Home screen</b>. Replay this tour from ⚙️ Settings.'],
     ['','<button class="btn tonal" onclick="openCards(true)">💳 Add my cards</button>'] ] },
-  { art:'☁️', title:'Always saved, on every device', lead:'Sign in with the same Google account on your phone and computer and everything stays in sync.', pts:[
-    ['🟢','The dot at the top right shows your save status. Tap it for daily <b>backups &amp; restore</b>.'],
-    ['📲','On your phone, open the browser menu → <b>Add to Home screen</b> (or Install app) to use Nest like a real app.'],
-    ['🎓','You can replay this tour any time from ⚙️ Settings.'] ] },
 ];
 let tutStep = 0;
 function tutorialHTML(i){
@@ -1004,7 +992,7 @@ function tutorialHTML(i){
   </div>`;
 }
 function markTutorialDone(){ try{ localStorage.setItem(TUTORIAL_KEY,'1'); }catch(e){} }
-function openTutorial(){ tutStep=0; markTutorialDone(); try{ localStorage.setItem(CC_AUTO_KEY,'1'); }catch(e){} openSheetHTML(tutorialHTML(0)); bindTutSwipe(); }
+function openTutorial(){ tutStep=0; markTutorialDone(); try{ localStorage.setItem(CC_AUTO_KEY,'1'); }catch(e){} openSheetHTML(tutorialHTML(0)); bindTutSwipe(); render(); }  // render: hide Home's setup prompts behind the tour
 function tutGo(i){
   if(i<0||i>=TUTORIAL_STEPS.length) return;
   const s=document.getElementById('sheet'); if(!s||!document.getElementById('tutSheet')) return;
@@ -1091,7 +1079,7 @@ function ccHomeHTML(){
     </div>`;
   });
   let promptDone=true; try{ promptDone=!!localStorage.getItem(CC_PROMPT_KEY); }catch(e){}
-  if(!cards.length && !promptDone && activeSpace==='personal'){
+  if(!cards.length && !promptDone && activeSpace==='personal' && !tutOpen()){
     h+=`<div class="card cc-prompt"><h3>💳 Credit card reminders</h3>
       <div class="sub mb8">Add your cards and when they’re due — Nest will remind you a week before, the day before and on the day.</div>
       <div class="row" style="display:flex;gap:8px;justify-content:flex-end">
@@ -1099,6 +1087,58 @@ function ccHomeHTML(){
         <button class="btn filled" onclick="openCards()">Add cards</button></div></div>`;
   }
   return h;
+}
+// The welcome tour is open — hold back Home's setup prompts until it closes (closeSheet re-renders).
+function tutOpen(){ const s=document.getElementById('sheet'); return !!(s && s.classList.contains('show') && document.getElementById('tutSheet')); }
+// Paycheque is set in Plan but Home only counts income that's been added: nudge until there's a repeating income.
+const PAY_HINT_KEY='nest_payHintDone';
+function payHintHTML(sp){
+  if(activeSpace!=='personal' || viewMonth!==ymKey(new Date()) || monthlySalary(sp)<=0 || tutOpen()) return '';
+  if(asArray(sp.recurring).some(r=>r.type==='income' && r.active!==false)) return '';
+  let done=false; try{ done=!!localStorage.getItem(PAY_HINT_KEY); }catch(e){}
+  if(done) return '';
+  return `<div class="card cc-prompt"><h3>💵 Add your paycheque as income</h3>
+      <div class="sub mb8">Your paycheque in Plan is for budgeting — Home only counts income you add. Add it once as repeating income and Nest logs every payday for you.</div>
+      <div class="row" style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn text" onclick="payHintDismiss()">Not now</button>
+        <button class="btn filled" onclick="addPaycheque()">Add my paycheque</button></div></div>`;
+}
+function payHintDismiss(){ try{ localStorage.setItem(PAY_HINT_KEY,'1'); }catch(e){} render(); }
+function addPaycheque(){
+  const sp=data.personal; if(!sp) return;
+  activeSpace='personal'; openAdd();
+  const f=payFreq(sp), job=asArray(sp.categories).find(c=>c.type==='income'&&c.name==='Job');
+  Object.assign(addDraft,{type:'income', space:'personal', amount:trimNum(+sp.settings.paycheck||0), categoryId:job?job.id:null,
+    vendor:'Paycheque', repeat: f==='semimonthly'?'monthly':f});
+  renderAddSheet();
+  toast(f==='semimonthly' ? 'Set the date to one payday — then add a second one for your other payday' : 'Set the date to your most recent payday, then save');
+}
+// Shared space with one member: keep the invite code front and centre until the partner joins.
+function inviteCode(){ return String((data.shared&&data.shared.inviteCode)||'').replace(/[^A-Za-z0-9]/g,''); }
+function inviteBodyHTML(code){
+  return `<div class="sub mb8">Your partner signs in to Nest with their own Google account, taps <b>Shared</b> → <b>Join with an invite code</b>, and enters:</div>
+      <div class="between"><span style="font-size:1.6rem;font-weight:800;letter-spacing:3px">${code}</span>
+        <span style="display:flex;gap:8px"><button class="btn text" onclick="copyInvite()">Copy</button>
+        <button class="btn filled" onclick="shareInvite()">Share</button></span></div>`;
+}
+function inviteCardHTML(){
+  const s=data.shared, code=inviteCode();
+  if(!s || !code || Object.keys(s.members||{}).length>=2) return '';
+  return `<div class="card cc-prompt"><h3>👋 Invite your partner</h3>${inviteBodyHTML(code)}</div>`;
+}
+function sheetInvite(){
+  const code=inviteCode(); if(!code) return '';
+  return `<div class="grabber"></div><h2>🎉 Shared space created</h2>
+    <div class="card" style="box-shadow:none;background:var(--surface-container)">${inviteBodyHTML(code)}</div>
+    <div class="sub mt8">You can find this code again on Shared → Home, or in ⚙️ Settings.</div>
+    <button class="btn tonal block mt8" onclick="closeSheet()">Done</button>`;
+}
+function inviteText(code){ return `Join our Nest budget 🪺\n1. Open ${location.origin+location.pathname}\n2. Sign in with Google\n3. Tap Shared → Join with an invite code\n4. Enter ${code}`; }
+function copyInvite(){ const c=inviteCode(); if(!c) return; try{ navigator.clipboard.writeText(c).then(()=>toast('Code copied'),()=>toast('Code: '+c)); }catch(e){ toast('Code: '+c); } }
+function shareInvite(){
+  const c=inviteCode(); if(!c) return; const text=inviteText(c);
+  if(navigator.share){ navigator.share({title:'Nest invite', text}).catch(()=>{}); return; }
+  try{ navigator.clipboard.writeText(text).then(()=>toast('Invite copied — paste it to your partner'),()=>toast('Code: '+c)); }catch(e){ toast('Code: '+c); }
 }
 function ccDismissPrompt(){ try{ localStorage.setItem(CC_PROMPT_KEY,'1'); }catch(e){} render(); }
 function openCards(fromTour){ ccFromTour=!!fromTour; ccFromUpdate=false; ccEditId=null; openSheetHTML(sheetCards()); }
@@ -2204,7 +2244,9 @@ function periodWindow(period, cStart, cEnd){
 }
 function bvaWindow(){ return periodWindow(bvaPeriod, bvaStart, bvaEnd); }
 function insWindow(){ return periodWindow(insPeriod, insStart, insEnd); }
-function monthlySalary(sp){ return (+(sp.settings&&sp.settings.paycheck)||0)*26/12; } // bi-weekly paycheck × 26 / 12
+const PAY_FREQ={weekly:{n:52,lbl:'Weekly'}, biweekly:{n:26,lbl:'Every 2 weeks'}, semimonthly:{n:24,lbl:'Twice a month'}, monthly:{n:12,lbl:'Monthly'}};
+function payFreq(sp){ const f=sp&&sp.settings&&sp.settings.payFreq; return PAY_FREQ[f]?f:'biweekly'; }   // no setting = every 2 weeks (how Nest always worked)
+function monthlySalary(sp){ return (+(sp&&sp.settings&&sp.settings.paycheck)||0)*PAY_FREQ[payFreq(sp)].n/12; } // paycheque × paydays a year / 12
 
 /* ---- date math for recurring ---- */
 function fmtDate(dt){ return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); }
@@ -2415,6 +2457,7 @@ function viewHome(){
   const sp=curSpace();
   let h = monthNav();
   h += ccHomeHTML();
+  h += activeSpace==='shared' ? inviteCardHTML() : payHintHTML(sp);
   const mtx=effMonthTx(sp,viewMonth);
   const income=sumBy(mtx,'income'), expense=sumBy(mtx,'expense'), savings=income-expense;
   const reflected = activeSpace==='personal' ? mtx.filter(t=>t._shared).reduce((a,t)=>a+(+t.amount||0),0) : 0;
@@ -2623,7 +2666,7 @@ function view503020(sp,mtx,income){
       <span class="k"><span class="dot" style="background:var(--secondary)"></span>Wants ${p(g.want)}% <span class="muted">/30</span></span>
       <span class="k"><span class="dot" style="background:var(--tertiary)"></span>Savings ${p(saved)}% <span class="muted">/20</span></span>
     </div>
-    <div class="sub mt8">${income>0?'Based on this month’s income.':'Add income this month to see your true split.'}</div>
+    <div class="sub mt8">${income>0?'Based on this month’s income.':(monthlySalary(sp)>0?'Add your paycheque as income on ＋ to see your true split.':'Add income this month to see your true split.')}</div>
   </div>`;
 }
 
@@ -2967,11 +3010,13 @@ function viewPlan(){
   // income basis — personal only; a shared budget has no single "your income"
   if(activeSpace!=='shared'){
     h+=`<div class="card"><h3>💵 Your income</h3>
-      <div class="field"><label>Paycheck (take-home, every 2 weeks)</label>
+      <div class="field"><label>Paycheque (take-home)</label>
         <div class="flex"><span class="muted">${CUR_SYMBOL}</span>
         <input class="input" type="number" inputmode="decimal" value="${esc(pay||'')}" placeholder="e.g. 1800"
           onchange="setPaycheck(this.value)"></div></div>
-      ${mo>0?`<div class="sub">≈ <b>${fmt0(mo)}</b> / month (paycheck × 26 ÷ 12). Powers the recommendations below and any % budgets.</div>`
+      <div class="field"><label>How often are you paid?</label>
+        <div class="chips">${Object.keys(PAY_FREQ).map(k=>`<button class="chip ${payFreq(sp)===k?'active':''}" onclick="setPayFreq('${k}')">${PAY_FREQ[k].lbl}</button>`).join('')}</div></div>
+      ${mo>0?`<div class="sub">≈ <b>${fmt0(mo)}</b> / month (paycheque × ${PAY_FREQ[payFreq(sp)].n} ÷ 12). Powers the recommendations below and any % budgets.</div>`
             :`<div class="sub">Add this to unlock recommended budgets based on the 50 / 30 / 20 guideline.</div>`}
     </div>`;
   }
@@ -3060,6 +3105,7 @@ function viewPlan(){
     ${planPieChart(sp, incBasis)}</div>`;
   return h;
 }
+function setPayFreq(f){ if(!PAY_FREQ[f]) return; const sp=curSpace(); if(payFreq(sp)===f) return; sp.settings.payFreq=f; logActivity(activeSpace,'💵','Updated pay schedule',PAY_FREQ[f].lbl); saveSpace(activeSpace); render(); toast('Pay schedule: '+PAY_FREQ[f].lbl); }
 function setPaycheck(v){ curSpace().settings.paycheck=+v||0; logActivity(activeSpace,'💵','Updated income',fmt0(+v||0)+' / paycheque'); saveSpace(activeSpace); render(); toast('Income updated'); }
 function applyRecSavings(){ const sp=curSpace(); const mo=monthlySalary(sp); if(mo<=0)return; const rec=Math.round(mo*REC_SAVINGS_PCT/100);
   if(!confirm(`Set your monthly savings goal to ${fmt0(rec)}?\n\nThat's the recommended ${REC_SAVINGS_PCT}% of your income and will replace your current goal${sp.settings.savingsGoal?' of '+fmt0(sp.settings.savingsGoal):''}.`)) return;
@@ -3422,7 +3468,7 @@ function createShared(){
     // in test mode add both fake people so you can test split immediately
     sp.members['u1']={name:TEST_PEOPLE.u1.name}; sp.members['u2']={name:TEST_PEOPLE.u2.name};
     data.shared=sp; logActivity('shared','🆕','Created shared space',''); saveSpace('shared'); render();
-    toast('Shared space created (both test users added)');
+    toast('Shared space created (both test users added)'); openSheetHTML(sheetInvite());
   } else {
     const sid='sp_'+uid();
     sp.id=sid; data.shared=sp; logActivity('shared','🆕','Created shared space','');
@@ -3436,7 +3482,7 @@ function createShared(){
       toast('Couldn’t create the shared space — please try again');
     });
     attachShared(sid); render();
-    toast('Shared space created');
+    openSheetHTML(sheetInvite());
   }
 }
 function joinShared(code){
@@ -5783,7 +5829,7 @@ function doSignOut(){
 function openSheetHTML(html){ const s=document.getElementById('sheet'); s.style.transition=''; s.style.transform=''; s.scrollTop=0; s.innerHTML=html; s.classList.add('show'); document.getElementById('scrim').classList.add('show'); }
 // Re-render the open sheet WITHOUT jumping back to the top (for in-place toggles).
 function openSheetHTMLKeep(html){ const s=document.getElementById('sheet'); const keep=(s&&s.classList.contains('show'))?s.scrollTop:0; openSheetHTML(html); const s2=document.getElementById('sheet'); if(s2&&keep) s2.scrollTop=keep; }
-function closeSheet(){ closeReceiptViewer(); const s=document.getElementById('sheet'); s.style.transition=''; s.style.transform=''; s.classList.remove('show'); const sc=document.getElementById('scrim'); sc.style.opacity=''; sc.classList.remove('show'); }
+function closeSheet(){ const wasTut=tutOpen(); closeReceiptViewer(); const s=document.getElementById('sheet'); s.style.transition=''; s.style.transform=''; s.classList.remove('show'); const sc=document.getElementById('scrim'); sc.style.opacity=''; sc.classList.remove('show'); if(wasTut) render(); }
 
 /* Phone back-gesture handling: a swipe-back first closes any open sheet
    (the add/edit "text boxes", settings, backups, etc.); if nothing is open
