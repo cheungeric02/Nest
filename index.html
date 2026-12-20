@@ -566,6 +566,11 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .mt16{margin-top:16px}
 .sc-setup{display:flex;flex-direction:column;gap:14px;margin:6px 0 2px}
 .sc-step{display:flex;gap:12px;align-items:flex-start}
+.sc-step.sc-hi{background:var(--primary-container);border-radius:16px;padding:8px;margin:-8px}
+.sc-help{margin-top:8px}
+.sc-help summary{cursor:pointer;color:var(--primary);font-weight:600;font-size:.9rem}
+.sc-help ol{margin:6px 0 0 18px;padding:0}
+.sc-help li{margin:4px 0}
 .sc-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--primary);color:var(--on-primary,#fff);font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:6px}
 .sc-stxt{flex:1;min-width:0}
 .sc-stxt a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center}
@@ -797,9 +802,12 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 40;
+const APP_VERSION = 41;
 const PATCH_NOTES = [
-  { v:40, ver:'3.2', date:'2026-12-20', title:'Safer sync', notes:[
+  { v:41, ver:'3.2', date:'2026-12-20', title:'Safer sync', notes:[
+    'Receipt scanning: set it up once and your key now follows your account to every phone and computer you sign in on.',
+    'Receipt scanning: you can let your partner scan with your key, so they don’t need to set anything up.',
+    'Receipt scanning: clearer steps for Google’s key page, with help if you get stuck.',
     'Plan now asks how often you’re paid — weekly, every 2 weeks, twice a month or monthly — so your monthly income is right.',
     'Home reminds you to add your paycheque as repeating income, with one tap to set it up.',
     'Creating a Shared space now shows the invite code straight away, with a Share button to send it to your partner.',
@@ -1418,6 +1426,7 @@ function bootFirebase(){
       attachPersonal();
       attachSharedIfMember();
       db.ref('users/'+u.uid).update({name:user.name,email:user.email,photo:user.photo}).catch(()=>{});
+      gemSyncFromAccount(u.uid);
     } else {
       user=null; showSignIn();
     }
@@ -4568,8 +4577,9 @@ function deleteAllReceipts(space, txId){
    Gemini only READS the photo (items, tax flags, printed totals). All the
    arithmetic — discounts, each item's share of tax, tips, the check against
    the printed total — is done here in integer cents so entries always add up.
-   The Gemini key lives in THIS phone's localStorage only (nest_geminiKey):
-   never in Firebase, never in the code.
+   The Gemini key lives in this device's localStorage (nest_geminiKey) and, since build 41,
+   in the owner's private users/<uid>/gemKey (owner-only rules) so it follows them to every
+   device. Opt-in: shared.settings.sharedGemKey lets the partner scan with it. Never in the code.
    ===================================================================== */
 function rcCents(n){ return Math.round((Number(n)||0)*100); }
 // Split `total` cents across `weights` in proportion, exact to the cent
@@ -4659,7 +4669,47 @@ const GEM_FALLBACK_MODEL='gemini-2.5-flash';
 // so new setups use it and Test key no longer jumps to the newest model.
 const GEM_PREFERRED_MODEL='gemini-3.6-flash';
 const GEM_ALT_MODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-lite-latest'];
-function gemKey(){ return (lsGet(GEM_KEY_LS)||'').trim(); }
+function gemOwnKey(){ return (lsGet(GEM_KEY_LS)||'').trim(); }
+// The partner's key, if they chose to share it in the Shared space (never our own echoed back).
+function gemSharedInfo(){
+  const k=data.shared && data.shared.settings && data.shared.settings.sharedGemKey;
+  return (k && typeof k==='object' && k.key && user && k.by!==user.uid) ? k : null;
+}
+function gemMySharedOn(){
+  const k=data.shared && data.shared.settings && data.shared.settings.sharedGemKey;
+  return !!(k && typeof k==='object' && user && k.by===user.uid);
+}
+function gemKey(){ const o=gemOwnKey(); if(o) return o; const s=gemSharedInfo(); return s?String(s.key).trim():''; }
+// Account copy (users/<uid>/gemKey, readable only by its owner).
+function gemSaveToAccount(v){ if(TEST_MODE||!db||!user) return; db.ref('users/'+user.uid+'/gemKey').set(v||null).catch(()=>{}); }
+async function gemSyncFromAccount(uid0){
+  if(TEST_MODE||!db) return;
+  try{
+    const snap=await db.ref('users/'+uid0+'/gemKey').get();
+    if(!user||user.uid!==uid0) return;
+    const remote=(snap.val()||'').toString().trim(), local=gemOwnKey();
+    if(remote && !local){ lsSet(GEM_KEY_LS, remote); }
+    else if(local && !remote){ gemSaveToAccount(local); }   // set up before build 41: back it up to the account
+  }catch(e){}
+}
+function gemUpdateSharedCopy(v){            // keep a key we share in step with a new one
+  if(!gemMySharedOn()) return;
+  if(v){ data.shared.settings.sharedGemKey={key:v, by:user.uid, name:user.name}; }
+  else { delete data.shared.settings.sharedGemKey; }
+  saveSpace('shared');
+}
+function gemSetShare(on){
+  if(!data.shared) return;
+  const own=gemOwnKey(); if(on && !own) return;
+  if(on){ data.shared.settings.sharedGemKey={key:own, by:user.uid, name:user.name}; logActivity('shared','🧾','Shared receipt scanning','');
+          toast((partnerName()||'Your partner')+' can now scan receipts with your key'); }
+  else { delete data.shared.settings.sharedGemKey; logActivity('shared','🧾','Stopped sharing receipt scanning',''); toast('Stopped sharing your key'); }
+  saveSpace('shared'); openSheet('settings');
+}
+function partnerName(){
+  const ms=(data.shared&&data.shared.members)||{}; const u=Object.keys(ms).find(x=>!user||x!==user.uid);
+  const m=u&&ms[u]; return m ? String((typeof m==='object'&&m.name)||'').split(' ')[0] : '';
+}
 function gemModel(){ return (lsGet(GEM_MODEL_LS)||'').trim(); }
 // One-time (build 39): phones that Test key had moved to slow 3.8 go back to 3.6.
 if(!lsGet('nest_gemModelFix39')){ if(gemModel()==='gemini-3.8-flash') lsSet(GEM_MODEL_LS, GEM_PREFERRED_MODEL); lsSet('nest_gemModelFix39','1'); }
@@ -4744,15 +4794,33 @@ function gemStepsHTML(thenScan){
   const ts=thenScan?esc(String(thenScan)):'';
   return `<div class="sc-setup">
       <div class="sc-step"><span class="sc-num">1</span><div class="sc-stxt">
-        <a class="btn filled block" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get my free key ↗</a>
-        <div class="sub mt8">Sign in with Google → tap <b>Create API key</b> → tap <b>Copy</b>. Then come back here.</div></div></div>
-      <div class="sc-step"><span class="sc-num">2</span><div class="sc-stxt">
+        <a class="btn filled block" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" onclick="gemWentToGoogle()">Get my free key ↗</a>
+        <div class="sub mt8">Google’s page opens. Tap <b>Create API key</b>, then <b>Copy</b> next to the long code. Then come back to Nest.</div>
+        <details class="sc-help"><summary>Stuck on Google’s page?</summary><ol class="sub">
+          <li>Asked to sign in? Use any Google account. It doesn’t have to match Nest.</li>
+          <li>A welcome or terms box? Tick the box, then tap <b>Continue</b> or <b>I agree</b>.</li>
+          <li>Asked to pick a project? Keep the one it suggests and tap <b>Create</b>.</li>
+          <li>Page looks squashed? Open your browser menu and tick <b>Desktop site</b>.</li>
+          <li>Can’t find the Copy button? Tap the key itself, it’s the long code starting with <b>AQ</b> or <b>AIza</b>.</li>
+        </ol></details></div></div>
+      <div class="sc-step" id="gemStep2"><span class="sc-num">2</span><div class="sc-stxt">
         <button class="btn tonal block" onclick="gemPasteKey('${ts}')">📋 Paste my key</button>
         <input class="input mt8" id="gemKeyIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
           placeholder="…or long-press here and paste" oninput="gemKeyTyped(this,'${ts}')">
-        <div class="sub mt8" id="gemKeyMsg">Free. No card needed. The key stays on this phone only.</div></div></div>
+        <div class="sub mt8" id="gemKeyMsg">Free, no card needed. Set up once: your key follows your Nest account to your other devices.</div></div></div>
     </div>`;
 }
+// Back from Google's page: point at step 2.
+let _gemAway=false;
+function gemWentToGoogle(){ _gemAway=true; }
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible' || !_gemAway) return;
+  _gemAway=false;
+  const st=document.getElementById('gemStep2'), m=document.getElementById('gemKeyMsg');
+  if(!st) return;
+  st.classList.add('sc-hi'); try{ st.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){}
+  if(m) m.innerHTML='👋 Welcome back. If you copied the key, tap <b>Paste my key</b>.';
+});
 function gemLooksLikeKey(v){ return /^[0-9A-Za-z_.\-]{30,}$/.test(v); } // new keys start AQ., older AIza; Google decides
 function gemKeyTyped(el, thenScan){
   const v=(el.value||'').replace(/\s+/g,'');
@@ -4774,13 +4842,13 @@ async function gemUseKey(v, thenScan){
   const m=document.getElementById('gemKeyMsg'); if(m) m.innerHTML='⏳ Checking your key…';
   try{
     await gemPickModel(v);
-    lsSet(GEM_KEY_LS, v);
+    lsSet(GEM_KEY_LS, v); gemSaveToAccount(v); gemUpdateSharedCopy(v);
     buzz(15); toast('✅ All set: receipt scanning is on');
     if(thenScan) openScan(thenScan); else openSheet('settings');
   }catch(e){
     lsDel(GEM_MODEL_LS);
     if(e&&(e.kind==='busy'||e.kind==='overloaded')){                                     // Google knows the key, it's just rate-limiting a brand-new key
-      lsSet(GEM_KEY_LS, v);
+      lsSet(GEM_KEY_LS, v); gemSaveToAccount(v); gemUpdateSharedCopy(v);
       buzz(15); toast('✅ Key saved. Google is warming it up, so give it a minute before your first scan');
       if(thenScan) openScan(thenScan); else openSheet('settings');
       return;
@@ -4789,10 +4857,18 @@ async function gemUseKey(v, thenScan){
   }finally{ _gemUsing=false; }
 }
 function gemSettingsCardHTML(){
-  const k=gemKey(), m=gemModel();
+  const k=gemOwnKey(), m=gemModel(), sh=gemSharedInfo(), pn=partnerName();
   let h=`<div class="card" style="box-shadow:none;background:var(--surface-container)"><h3>🧾 Receipt scanning</h3>`;
+  if(!k && sh){
+    h+=`<div class="sub mb8">✅ On, using <b>${esc(String(sh.name||'your partner').split(' ')[0])}</b>’s key. Nothing to set up.</div>
+      <details class="sc-adv"><summary>Use my own key instead</summary>${gemStepsHTML()}</details>`;
+    return h+`</div>`;
+  }
   if(k){
-    h+=`<div class="sub mb8">Gemini key saved on this phone only · ••••${esc(k.slice(-4))}<br>Model: ${esc(m||'picked on first scan')}</div>
+    h+=`<div class="sub mb8">Your Gemini key · ••••${esc(k.slice(-4))} · saved to your Nest account<br>Model: ${esc(m||'picked on first scan')}</div>
+      ${data.shared && Object.keys(data.shared.members||{}).length>=2 ? `<label class="switch-row sub mb8" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <span>Let ${esc(pn||'your partner')} scan receipts with my key</span>
+        <input type="checkbox" ${gemMySharedOn()?'checked':''} onchange="gemSetShare(this.checked)"></label>` : ''}
       <div class="flex" style="gap:8px;flex-wrap:wrap">
         <button class="btn tonal" onclick="gemTestKey()">Test key</button>
         <button class="btn outline" onclick="gemRemoveKey()">Remove key</button>
@@ -4803,7 +4879,7 @@ function gemSettingsCardHTML(){
         <button class="btn tonal" onclick="gemSaveModel()">Save</button></div>
       </details>`;
   } else {
-    h+=`<div class="sub mb8">Snap a receipt and Nest splits it into one entry per category, tax included. Set up once in 2 taps. It uses your own free Google key, which stays on this phone. Your partner sets up their own.</div>
+    h+=`<div class="sub mb8">Snap a receipt and Nest splits it into one entry per category, tax included. Set up once in 2 taps with a free Google key.${pn?` Or ask ${esc(pn)} to share theirs (Settings → Receipt scanning).`:''}</div>
       ${gemStepsHTML()}`;
   }
   return h+`</div>`;
@@ -4819,8 +4895,9 @@ async function gemTestKey(thenScan){
   }
 }
 function gemRemoveKey(){
-  if(!confirm('Remove the Gemini key from this phone? Receipt scanning stops working here until you paste one again.')) return;
-  lsDel(GEM_KEY_LS); lsDel(GEM_MODEL_LS); openSheet('settings'); toast('Key removed');
+  if(!confirm('Remove your Gemini key from your Nest account? Receipt scanning stops on your devices'+(gemMySharedOn()?' and for your partner':'')+' until you paste one again.')) return;
+  lsDel(GEM_KEY_LS); lsDel(GEM_MODEL_LS); gemSaveToAccount(null); gemUpdateSharedCopy(null);
+  openSheet('settings'); toast('Key removed');
 }
 function gemSaveModel(){
   const el=document.getElementById('gemModelIn'); const v=((el&&el.value)||'').trim().replace(/^models\//,'');
@@ -4838,7 +4915,7 @@ function openScan(fromSpace){
   const space=((fromSpace||activeSpace)==='shared'&&data.shared)?'shared':'personal';
   if(!gemKey()){
     openSheetHTML(`<div class="grabber"></div><h2>🧾 Scan receipts</h2>
-      <div class="sub mb8">Nest reads a receipt photo with Google Gemini and splits it into one entry per category, tax included. You need your own free key — it stays on this phone only.</div>
+      <div class="sub mb8">Nest reads a receipt photo with Google Gemini and splits it into one entry per category, tax included. It needs a free Google key, set up once for your account.${partnerName()?` Or ask ${esc(partnerName())} to share theirs from Settings → Receipt scanning.`:''}</div>
       ${gemStepsHTML(space)}`);
     return;
   }
@@ -5759,7 +5836,9 @@ function sheetTestSwitch(){
    DATA export / reset / signout
    ===================================================================== */
 function exportData(){
-  const blob=new Blob([JSON.stringify({personal:data.personal,shared:data.shared,exported:new Date().toISOString()},null,2)],{type:'application/json'});
+  let sh=data.shared;
+  if(sh && sh.settings && sh.settings.sharedGemKey){ sh=Object.assign({},sh,{settings:Object.assign({},sh.settings)}); delete sh.settings.sharedGemKey; }
+  const blob=new Blob([JSON.stringify({personal:data.personal,shared:sh,exported:new Date().toISOString()},null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='nest-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
   toast('Backup downloaded');
 }
