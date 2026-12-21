@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Nest · this month</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0f140f;--fg:#e2e8df;--mut:#a3ad9f;--track:#2a332a;--ok:#6fcf97;--warn:#f2b84b;--bad:#ef6b5b}
+  @media (prefers-color-scheme:light){:root{--bg:#f6f8f3;--fg:#1a221a;--mut:#5d6a5a;--track:#dfe6da}}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .w{text-align:center;padding:24px;max-width:340px}
+  h1{font-size:1rem;font-weight:600;color:var(--mut);margin:0 0 12px}
+  .ring{position:relative;width:200px;height:200px;margin:0 auto}
+  .ring svg{transform:rotate(-90deg)}
+  .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .big{font-size:2rem;font-weight:800}
+  .sm{color:var(--mut);font-size:.9rem}
+  .row{margin-top:14px;font-size:.95rem}
+  .stale{opacity:.45}
+  .pace{font-weight:800;font-size:1.1rem}
+  a.btn{display:inline-block;margin-top:18px;padding:10px 20px;border-radius:999px;background:#3a6b4f;color:#fff;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<div class="w" id="w"><h1>Nest</h1><div class="sm">Loading…</div></div>
+<script>
+(function(){
+  var w=document.getElementById('w');
+  var t=(new URLSearchParams(location.search).get('t')||'').replace(/[^a-z0-9]/g,'');
+  function money(n){ return '$'+Math.round(Math.abs(n||0)).toLocaleString('en-CA'); }
+  function el(tag,cls,txt){ var e=document.createElement(tag); if(cls)e.className=cls; if(txt!=null)e.textContent=txt; return e; }
+  function msg(m){ w.textContent=''; w.appendChild(el('h1',null,'Nest')); w.appendChild(el('div','sm',m)); }
+  if(!t){ msg('This link is missing its code. Copy it again from Nest → Settings → 📱 Phone widget.'); return; }
+  fetch('https://nest-87cb1-default-rtdb.firebaseio.com/widget/'+t+'.json',{cache:'no-store'})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(!d || typeof d.spent!=='number'){ msg('This summary link was turned off or replaced. Make a new one in Nest → Settings → 📱 Phone widget.'); return; }
+      var now=new Date(), ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+      var stale=d.month!==ym, pct=d.budget>0?d.spent/d.budget:0;
+      var N=d.daysInMonth||30, D=stale?(d.day||N):now.getDate();   // pace uses today's date, not the publish date
+      var daysLeft=Math.max(1,N-D+1), perDay=Math.max(0,d.left)/daysLeft, pace=d.budget*D/N-d.spent;
+      var col=d.left<0?'var(--bad)':pace<0?'var(--warn)':'var(--ok)';
+      var R=86, C=2*Math.PI*R, f=Math.min(1,pct), a=D/N*2*Math.PI;
+      var tx=100+Math.cos(a)*R, ty=100+Math.sin(a)*R, ux=Math.cos(a)*11, uy=Math.sin(a)*11;
+      w.textContent='';
+      w.appendChild(el('h1',null,'Nest · '+(d.monthName||d.month)));
+      var ring=el('div','ring'+(stale?' stale':''));
+      ring.innerHTML='<svg width="200" height="200" viewBox="0 0 200 200"><circle cx="100" cy="100" r="'+R+'" fill="none" stroke="var(--track)" stroke-width="16"/>'+
+        '<circle cx="100" cy="100" r="'+R+'" fill="none" stroke="'+col+'" stroke-width="16" stroke-linecap="round" stroke-dasharray="'+(C*f)+' '+C+'"/>'+
+        (d.budget>0?'<line x1="'+(tx-ux)+'" y1="'+(ty-uy)+'" x2="'+(tx+ux)+'" y2="'+(ty+uy)+'" stroke="var(--fg)" stroke-width="4" stroke-linecap="round"/>':'')+'</svg>';
+      var mid=el('div','mid');
+      if(d.budget>0){ mid.appendChild(el('div','big',money(perDay))); mid.appendChild(el('div','sm','a day')); mid.appendChild(el('div','sm','for '+daysLeft+(daysLeft===1?' day':' days'))); }
+      else { mid.appendChild(el('div','big',money(d.spent))); mid.appendChild(el('div','sm','spent')); }
+      ring.appendChild(mid); w.appendChild(ring);
+      if(d.budget>0){ var p=el('div','row pace',pace>=0?money(pace)+' under pace':money(pace)+' over pace'); p.style.color=col; w.appendChild(p); }
+      w.appendChild(el('div','row sm',money(d.spent)+' spent · '+(d.left<0?money(d.left)+' over':money(d.left)+' left')+' of '+money(d.budget)));
+      if(d.budget>0) w.appendChild(el('div','row sm','The white tick is where you’d be on an even month (day '+D+' of '+N+').'));
+      if(d.shared && d.shared.budget>0) w.appendChild(el('div','row sm','🤝 Shared: '+money(d.shared.spent)+' of '+money(d.shared.budget)));
+      if(d.shared && typeof d.shared.balance==='number' && Math.abs(d.shared.balance)>=0.01)
+        w.appendChild(el('div','row sm', d.shared.balance>0 ? '🤝 You’re owed '+money(d.shared.balance) : '🤝 You owe '+money(-d.shared.balance)));
+      if(stale) w.appendChild(el('div','row sm','Open Nest to update'));
+      var a=el('a','btn','＋ Add'); a.href='./?add=1'; w.appendChild(a);
+    })
+    .catch(function(){ msg('Couldn’t load the summary. Check your connection.'); });
+})();
+</script>
+</body>
+</html>

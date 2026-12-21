@@ -802,9 +802,12 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 const PATCH_NOTES = [
-  { v:41, ver:'3.2', date:'2026-12-20', title:'Safer sync', notes:[
+  { v:42, ver:'3.2', date:'2026-12-21', title:'Safer sync', notes:[
+    'Phone widgets: Settings → 📱 Phone widget gives you prompts for two home-screen squares made in the Claude app — quick-add (Add, three ⭐ favourites, and your full favourites list) and a pace ring.',
+    'Phone widget: an optional private summary link with this month’s totals, so the pace ring can show what you can spend per day and whether you’re ahead or behind. Off until you turn it on.',
+    'Long-press the Nest icon for a quick “Add expense” shortcut.',
     'Receipt scanning: set it up once and your key now follows your account to every phone and computer you sign in on.',
     'Receipt scanning: you can let your partner scan with your key, so they don’t need to set anything up.',
     'Receipt scanning: clearer steps for Google’s key page, with help if you get stuck.',
@@ -1427,6 +1430,7 @@ function bootFirebase(){
       attachSharedIfMember();
       db.ref('users/'+u.uid).update({name:user.name,email:user.email,photo:user.photo}).catch(()=>{});
       gemSyncFromAccount(u.uid);
+      widgetLoadToken(u.uid);
     } else {
       user=null; showSignIn();
     }
@@ -2221,6 +2225,7 @@ function render(){
   const view=c.firstElementChild;
   if(ghost){ c.appendChild(ghost); setTimeout(()=>ghost.remove(), 320); }
   animAfterRender(view, snap, nav);
+  widgetAfterRender();
 }
 
 /* =====================================================================
@@ -3881,6 +3886,202 @@ function applyFavourite(id){
   addDraft.vendor=f.vendor||'';
   toast('Filled from ⭐ '+f.name);
   renderAddSheet(!!addDraft.id);
+}
+/* =====================================================================
+   📱 PHONE WIDGET (build 42)
+   • Links a home-screen widget (or any shortcut) can open:
+       ?add=1            → Add, Personal        ?add=1&space=shared → Add, Shared
+       ?fav=<id>         → Add, prefilled from that ⭐ favourite (either space) — you still tap Save
+   • Optional private summary link: widget/<token> holds ONLY this month's totals
+     (spent / budget / left, shared totals and balance). No transactions, stores or names.
+     The token lives at users/<uid>/widgetToken; the database rules let only its owner write it.
+     Written whenever Nest is open and the numbers change; "New link" retires the old one.
+   ===================================================================== */
+var NEST_URL='https://cheungeric02.github.io/Nest/';
+var WIDGET_JSON='https://nest-87cb1-default-rtdb.firebaseio.com/widget/';
+var _deepLink=null, _deepLinkAt=0, _dlParsed=false;
+var widgetToken=null, _widgetLast='', _widgetTimer=0, _widgetErr=false;
+function deepLinkParse(){
+  if(_dlParsed) return; _dlParsed=true;
+  try{
+    const q=new URLSearchParams(location.search);
+    if(q.has('add')) _deepLink={kind:'add', space:q.get('space')==='shared'?'shared':'personal'};
+    else if(q.has('favs')) _deepLink={kind:'favs'};
+    else if(q.get('fav')) _deepLink={kind:'fav', id:String(q.get('fav')).replace(/[^A-Za-z0-9_-]/g,'').slice(0,40)};
+    if(_deepLink){
+      _deepLinkAt=Date.now();
+      history.replaceState(null,'',location.pathname+location.hash);   // a reload must not add again
+      setTimeout(deepLinkTry, 12500);                                   // give up waiting for Shared after this
+    }
+  }catch(e){}
+}
+function deepLinkTry(){
+  const L=_deepLink;
+  if(!L || !user || !(TEST_MODE || syncLoaded.personal)) return;   // test mode has no cloud load
+  const late=Date.now()-_deepLinkAt>12000;
+  const sharedReady=!!(data.shared && (TEST_MODE || syncLoaded.shared));
+  if(L.kind==='add'){
+    if(L.space==='shared' && !sharedReady && !late) return;            // Shared still loading
+    _deepLink=null;
+    const sp=(L.space==='shared' && sharedReady)?'shared':'personal';
+    if(activeSpace!==sp){ activeSpace=sp; render(); }
+    openAdd();
+    return;
+  }
+  if(L.kind==='favs'){ _deepLink=null; openAdd(); openFavourites(); return; }
+  const has=x=>!!x && asArray(x.favourites).some(f=>f && f.id===L.id);
+  const sp = has(data.personal) ? 'personal' : (sharedReady && has(data.shared)) ? 'shared' : null;
+  if(!sp){
+    if(!late) return;
+    _deepLink=null; toast('That ⭐ favourite isn’t in Nest any more'); return;
+  }
+  _deepLink=null;
+  if(activeSpace!==sp){ activeSpace=sp; render(); }
+  openAdd(); applyFavourite(L.id);
+}
+function widgetAfterRender(){
+  deepLinkParse();
+  if(_deepLink) setTimeout(deepLinkTry, 0);     // after this render finishes
+  if(widgetToken) widgetSchedule();
+}
+function widgetLoadToken(uid0){
+  if(TEST_MODE || !db) return;
+  db.ref('users/'+uid0+'/widgetToken').get().then(snap=>{
+    if(!user || user.uid!==uid0) return;
+    const t=snap.val();
+    widgetToken=(typeof t==='string' && /^[a-z0-9]{12,40}$/.test(t)) ? t : null;
+    if(widgetToken) widgetSchedule();
+  }).catch(()=>{});
+}
+function widgetNewToken(){
+  const a=new Uint8Array(18); crypto.getRandomValues(a);
+  const al='abcdefghijkmnpqrstuvwxyz23456789';          // 32 letters → 90 random bits
+  return Array.from(a,b=>al[b%32]).join('');
+}
+function monthBudget(sp,ym){
+  let b=0; (sp.categories||[]).filter(c=>c.type==='expense'&&!c.pool).forEach(c=>{ b+=effectiveTarget(sp,c,ym)||0; });
+  return Math.round(b*100)/100;
+}
+function widgetSummary(){
+  const t=new Date(), ym=ymKey(t), r2=n=>Math.round((+n||0)*100)/100;
+  const dim=new Date(t.getFullYear(), t.getMonth()+1, 0).getDate();
+  const p=data.personal;
+  const spent=r2(sumBy(effMonthTx(p,ym),'expense')), budget=monthBudget(p,ym);
+  const s={ v:1, month:ym, monthName:t.toLocaleString('en-CA',{month:'long'}), day:t.getDate(), daysInMonth:dim,
+            currency:'CAD', spent, budget, left:r2(budget-spent), pct: budget>0 ? Math.round(spent/budget*100) : 0 };
+  if(data.shared && (TEST_MODE || syncLoaded.shared)){
+    const sh=data.shared, ss=r2(sumBy(monthTx(sh,ym),'expense')), sb=monthBudget(sh,ym);
+    s.shared={ spent:ss, budget:sb, left:r2(sb-ss), pct: sb>0 ? Math.round(ss/sb*100) : 0 };
+    try{ const bal=settleBalance(sh); if(bal) s.shared.balance=r2(bal.net); }catch(e){}   // + they owe you · − you owe
+  }
+  return s;
+}
+function widgetSchedule(){ clearTimeout(_widgetTimer); _widgetTimer=setTimeout(()=>{ widgetPublish(); }, 2500); }
+function widgetPublish(force){
+  if(TEST_MODE || !db || !user || !widgetToken || !syncLoaded.personal) return Promise.resolve();
+  let s; try{ s=widgetSummary(); }catch(e){ return Promise.resolve(); }
+  const key=JSON.stringify(s);
+  if(!force && key===_widgetLast) return Promise.resolve();
+  _widgetLast=key; s.updated=Date.now();
+  const tok=widgetToken;
+  return db.ref('widget/'+tok).set(s).then(()=>{ _widgetErr=false; })
+    .catch(()=>{ if(widgetToken===tok){ _widgetLast=''; _widgetErr=true; } });
+}
+// on=true makes a NEW link (retiring any old one); on=false removes it.
+async function widgetSetLink(on){
+  if(TEST_MODE || !db){
+    widgetToken = on ? widgetNewToken() : null; _widgetLast='';
+    toast(on?'Summary link on (preview — nothing is published)':'Summary link off');
+    openSheet('settings'); return;
+  }
+  if(!user) return;
+  const uid0=user.uid, old=widgetToken;
+  try{
+    if(old) await db.ref('widget/'+old).remove();        // old link stops working right away
+    if(on){
+      const tok=widgetNewToken();
+      await db.ref('users/'+uid0+'/widgetToken').set(tok);
+      widgetToken=tok; _widgetLast='';
+      await widgetPublish(true);
+      toast(_widgetErr ? '⚠️ Link made, but Nest couldn’t publish to it yet' : (old?'New summary link made — the old one no longer works':'Summary link on'));
+    } else {
+      await db.ref('users/'+uid0+'/widgetToken').remove();
+      widgetToken=null; _widgetLast='';
+      toast('Summary link off');
+    }
+  }catch(e){ toast('⚠️ Couldn’t change the summary link — check your connection'); }
+  if(document.getElementById('wgCard')) openSheet('settings');
+}
+function widgetLinks(){
+  const L=[{label:'＋ Add', url:NEST_URL+'?add=1'}, {label:'⭐ Favourites', url:NEST_URL+'?favs=1'}];
+  if(data.shared) L.push({label:'🤝 Add shared', url:NEST_URL+'?add=1&space=shared'});
+  const favs=(sp,tag)=>asArray(sp&&sp.favourites).forEach(f=>{ if(f&&f.id) L.push({label:(f.icon||'⭐')+' '+f.name+tag, url:NEST_URL+'?fav='+encodeURIComponent(f.id)}); });
+  favs(data.personal,'');
+  if(data.shared) favs(data.shared,' (shared)');
+  return L;
+}
+function widgetPrompt(kind){
+  const links=widgetLinks(), add=links[0], favList=links[1];
+  const favs=links.filter(l=>l.url.indexOf('?fav=')>=0);
+  if(kind==='pace'){
+    return 'Make me a small square (2×2) home screen widget for my budget app, Nest: a "pace ring" for this month’s spending.\n\n'+
+      'Read the numbers from this link (it returns JSON): '+WIDGET_JSON+widgetToken+'.json\n'+
+      'All amounts are Canadian dollars, rounded to whole dollars. Let D = today’s day of the month and N = days in this month.\n'+
+      '• The ring fills to "spent" ÷ "budget" (capped at full).\n'+
+      '• Draw a short white tick across the ring at D ÷ N of the way round — where I’d be if I spent evenly all month.\n'+
+      '• In the middle, big: what I can spend per day for the rest of the month = "left" ÷ (N − D + 1), never below $0. Under it, small, on two lines: “a day” and “for X days” (X = N − D + 1).\n'+
+      '• Under the ring, one bold line: pace = "budget" × D ÷ N − "spent". If pace ≥ 0 show “$X under pace”, otherwise “$X over pace”.\n'+
+      '• Colours (ring and pace line): green when under pace, amber when over pace but still under budget, red when "left" is negative.\n'+
+      '• If "month" isn’t the current month (YYYY-MM), grey everything out and show “Open Nest to update”. Refresh every 30 minutes.\n'+
+      '• Tapping the widget opens '+NEST_URL+'\n\n'+
+      'Please allow cheungeric02.github.io and nest-87cb1-default-rtdb.firebaseio.com so the widget can use them.';
+  }
+  let t='Make me a small square (2×2) home screen widget for my budget app, Nest: quick-add buttons.\n\n'+
+    '• Across the top, a wide pill button “＋ Add” → '+add.url+'\n'+
+    '• Below it, a 2×2 grid of rounded tiles, each with its emoji big and its name small underneath.\n'+
+    '  The first three tiles are my favourites below, in order'+(favs.length<3?' (I have fewer than three, so leave the empty spots blank)':'')+'. The fourth tile is always “⭐ Favourites” → '+favList.url+'\n';
+  t+= favs.length ? '\nMy favourites (use the first three; the rest are spares I might swap in):\n'+favs.map(l=>'   • "'+l.label+'" → '+l.url).join('\n')+'\n'
+                  : '\n(I haven’t saved any favourites yet.)\n';
+  const extra=links.filter(l=>l!==add && l!==favList && favs.indexOf(l)<0);
+  if(extra.length) t+='\nOther links, only if I ask for them:\n'+extra.map(l=>'   • "'+l.label+'" → '+l.url).join('\n')+'\n';
+  t+='\nPlease allow cheungeric02.github.io so the buttons can open it.';
+  return t;
+}
+function widgetCopy(text, done){
+  try{ navigator.clipboard.writeText(text).then(()=>toast(done||'Copied'),()=>widgetShowText(text)); }catch(e){ widgetShowText(text); }
+}
+function widgetShowText(text){
+  openSheetHTML(`<div class="grabber"></div><div class="between"><h2 style="margin:0">Copy this</h2>
+    <button class="btn text" onclick="openSheet('settings')">← Back</button></div>
+    <div class="sub mb8">Your phone didn’t let Nest copy it. Long-press the text to copy it yourself.</div>
+    <textarea class="input" style="min-height:220px;font-size:.85rem" readonly>${esc(text)}</textarea>`);
+}
+function widgetCopyPrompt(kind){ widgetCopy(widgetPrompt(kind), 'Copied — paste it into the Claude app on your phone'); }
+function widgetCopyLink(i){ const l=widgetLinks()[i]; if(l) widgetCopy(l.url, 'Link copied'); }
+function widgetSettingsCardHTML(){
+  const links=widgetLinks();
+  let h=`<div class="card" id="wgCard" style="box-shadow:none;background:var(--surface-container)"><h3>📱 Phone widget</h3>
+    <div class="sub mb8">Put Nest on your home screen with widgets made in the Claude app: a quick-add square (Add, three ⭐ favourites, and your full favourites list) and a pace ring for the month. Copy a prompt, then paste it into Claude on your phone.</div>
+    <label class="switch-row sub mb8" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <span><b>Monthly summary link</b><br>Lets the pace-ring widget show how you’re doing this month.</span>
+      <input type="checkbox" ${widgetToken?'checked':''} onchange="widgetSetLink(this.checked)"></label>
+    <div class="sub mb8" style="opacity:.85">It holds only this month’s totals — spent, budget, what’s left${data.shared?' and your shared balance':''}. No purchases, stores or names. Anyone with the exact link could see those numbers, so keep it to yourself. It updates whenever Nest is open.</div>`;
+  if(widgetToken){
+    h+=`<div class="flex mb8" style="gap:8px;flex-wrap:wrap">
+      <button class="btn outline" onclick="window.open(NEST_URL+'widget.html?t='+widgetToken,'_blank')">Preview ring</button>
+      <button class="btn outline" onclick="widgetSetLink(true)">New link</button></div>`;
+    if(_widgetErr) h+=`<div class="sub mb8">⚠️ Nest couldn’t publish the summary yet. It tries again next time Nest is open.</div>`;
+  }
+  h+=`<div class="sub mb8">Two small square widgets — make each one separately in the Claude app.</div>
+    <button class="btn filled block mb8" onclick="widgetCopyPrompt('quick')">📋 Copy quick-add prompt</button>
+    ${widgetToken?`<button class="btn filled block mb8" onclick="widgetCopyPrompt('pace')">📋 Copy pace-ring prompt</button>`:`<div class="sub mb8" style="opacity:.85">Turn on the summary link above to get the pace-ring prompt.</div>`}
+    <details class="sc-adv"><summary>All links (${links.length})</summary>
+      <div class="sub mt8 mb8">Each opens Nest. Favourite links fill the form — you just tap Save. New favourites get their own link here.</div>
+      ${links.map((l,i)=>`<div class="between mb8" style="gap:8px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.label)}</span>
+        <button class="btn tonal" onclick="widgetCopyLink(${i})">Copy</button></div>`).join('')}
+    </details>
+  </div>`;
+  return h;
 }
 /* =====================================================================
    CSV STATEMENT IMPORT  +  RECONCILIATION / AUDIT
@@ -5655,6 +5856,7 @@ function sheetSettings(){
     <button class="btn outline block" onclick="openCards()">${nc?'Manage credit cards':'＋ Add credit cards'}</button>
   </div>`;}
   h+=gemSettingsCardHTML();
+  h+=widgetSettingsCardHTML();
   h+=`<div class="card" style="box-shadow:none;background:var(--surface-container)">
     <h3>Help</h3>
     <button class="btn outline block" onclick="openTutorial()">🎓 Replay the tour</button>
@@ -5887,6 +6089,7 @@ function doSignOut(){
   syncReplay={ personal:null, shared:null };
   syncLoaded={ personal:false, shared:false };
   _offlineSyncToasted=false;
+  widgetToken=null; _widgetLast=''; clearTimeout(_widgetTimer);
   Object.keys(_rcptCache).forEach(k=>{ delete _rcptCache[k]; });
   activeSpace='personal';
   closeSheet();
