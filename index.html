@@ -802,12 +802,9 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 const PATCH_NOTES = [
-  { v:42, ver:'3.2', date:'2026-12-21', title:'Safer sync', notes:[
-    'Phone widgets: Settings → 📱 Phone widget gives you prompts for two home-screen squares made in the Claude app — quick-add (Add, three ⭐ favourites, and your full favourites list) and a pace ring.',
-    'Phone widget: an optional private summary link with this month’s totals, so the pace ring can show what you can spend per day and whether you’re ahead or behind. Off until you turn it on.',
-    'Long-press the Nest icon for a quick “Add expense” shortcut.',
+  { v:43, ver:'3.2', date:'2026-12-21', title:'Safer sync', notes:[
     'Receipt scanning: set it up once and your key now follows your account to every phone and computer you sign in on.',
     'Receipt scanning: you can let your partner scan with your key, so they don’t need to set anything up.',
     'Receipt scanning: clearer steps for Google’s key page, with help if you get stuck.',
@@ -3897,6 +3894,11 @@ function applyFavourite(id){
      The token lives at users/<uid>/widgetToken; the database rules let only its owner write it.
      Written whenever Nest is open and the numbers change; "New link" retires the old one.
    ===================================================================== */
+/* PHONE WIDGETS — built in build 42, HIDDEN since build 43 (Claude-app widgets are Pro/Max/Ultra-only;
+   Eric is on a work plan). Everything below stays; flip WIDGETS_ON to true to bring back the
+   Settings card + summary publishing, restore the manifest "shortcuts" block from commit b594b27,
+   and put the three widget patch-note lines back (see b594b27). Deep links (?add ?fav ?favs) stay live. */
+const WIDGETS_ON = false;
 var NEST_URL='https://cheungeric02.github.io/Nest/';
 var WIDGET_JSON='https://nest-87cb1-default-rtdb.firebaseio.com/widget/';
 var _deepLink=null, _deepLinkAt=0, _dlParsed=false;
@@ -3942,10 +3944,10 @@ function deepLinkTry(){
 function widgetAfterRender(){
   deepLinkParse();
   if(_deepLink) setTimeout(deepLinkTry, 0);     // after this render finishes
-  if(widgetToken) widgetSchedule();
+  if(WIDGETS_ON && widgetToken) widgetSchedule();
 }
 function widgetLoadToken(uid0){
-  if(TEST_MODE || !db) return;
+  if(!WIDGETS_ON || TEST_MODE || !db) return;
   db.ref('users/'+uid0+'/widgetToken').get().then(snap=>{
     if(!user || user.uid!==uid0) return;
     const t=snap.val();
@@ -5856,7 +5858,7 @@ function sheetSettings(){
     <button class="btn outline block" onclick="openCards()">${nc?'Manage credit cards':'＋ Add credit cards'}</button>
   </div>`;}
   h+=gemSettingsCardHTML();
-  h+=widgetSettingsCardHTML();
+  if(WIDGETS_ON) h+=widgetSettingsCardHTML();
   h+=`<div class="card" style="box-shadow:none;background:var(--surface-container)">
     <h3>Help</h3>
     <button class="btn outline block" onclick="openTutorial()">🎓 Replay the tour</button>
