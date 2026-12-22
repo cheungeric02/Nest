@@ -279,7 +279,10 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .pace .cap{font-size:.85rem;color:var(--on-surface-variant);margin-top:4px}
 .pace .month{font-size:.72rem;color:var(--on-surface-variant);text-align:right;line-height:1.35;flex-shrink:0}
 .pace-bar{position:relative;height:38px;border-radius:var(--r-sm);overflow:hidden;margin-top:20px;display:flex;background:var(--surface-container-high)}
-.pace-bar .seg{height:100%;transition:width .4s}
+.pace-bar .pb-in{position:absolute;inset:0;display:flex}
+.pace-bar .seg{height:100%}
+/* opening the app: bars and the figures beside them wait for the data to settle (see startSettle) */
+.view.hold .fill,.view.hold .track .seg,.view.hold .pb-in,.view.hold .ph-fill,.view.hold .pace-brk,.view.hold .ph-cap,.view.hold .pace .hero,.view.hold .pace .cap,.view.hold .pace-list .v,.view.hold .bar-row .amt,.view.hold .bar-row .pill{opacity:0}
 .pace-bar .s-net{background:var(--primary)}
 .pace-bar .s-inc{background:var(--primary-container);background-image:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--primary) 42%,transparent) 6px 12px)}
 .pace-bar .s-spend{position:absolute;top:0;right:0;height:100%;background:var(--surface-container-highest);background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--on-surface) 9%,transparent) 5px 10px)}
@@ -802,9 +805,10 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 43;
+const APP_VERSION = 44;
 const PATCH_NOTES = [
-  { v:43, ver:'3.2', date:'2026-12-21', title:'Safer sync', notes:[
+  { v:44, ver:'3.2', date:'2026-12-22', title:'Safer sync', notes:[
+    'Bars no longer fill up and then shrink when you open Nest or switch tabs — they now draw in once, one section at a time.',
     'Receipt scanning: set it up once and your key now follows your account to every phone and computer you sign in on.',
     'Receipt scanning: you can let your partner scan with your key, so they don’t need to set anything up.',
     'Receipt scanning: clearer steps for Google’s key page, with help if you get stuck.',
@@ -1422,6 +1426,7 @@ function bootFirebase(){
     if(u){
       user={uid:u.uid,name:u.displayName||'Me',email:u.email,photo:u.photoURL||''};
       signinMsg('');
+      startSettle();
       showApp();
       attachPersonal();
       attachSharedIfMember();
@@ -1429,7 +1434,7 @@ function bootFirebase(){
       gemSyncFromAccount(u.uid);
       widgetLoadToken(u.uid);
     } else {
-      user=null; showSignIn();
+      user=null; endSettle(true); showSignIn();
     }
   });
   // Safety net: if Firebase never answers (script blocked / offline first load), reveal sign-in.
@@ -1475,6 +1480,7 @@ function attachPersonal(){
     }
     runRecurring(data.personal);
     if(!TEST_MODE) render();
+    settled('personal');
     maybeBackup('personal');
     maybeShowTutorial();
     maybeAutoCardSetup();
@@ -1493,6 +1499,7 @@ function attachShared(sid){
     if(v) applyCloudSnapshot('shared', v, sid); else data.shared=null;
     runRecurring(data.shared);
     render();
+    settled('shared');
     if(data.shared) maybeBackup('shared');
     if(v) retireInviteCode(sid, v);
   });
@@ -1519,6 +1526,7 @@ async function attachSharedIfMember(){
   const uid0=user.uid;
   const snap = await db.ref('users/'+uid0+'/sharedSpace').get();
   if(!user || user.uid!==uid0) return;   // signed out while waiting
+  if(!snap.val()) settled('shared');     // no Shared space: nothing more to wait for
   attachShared(snap.val());
 }
 function seedFirstTime(which){
@@ -2115,22 +2123,82 @@ function heroChip(c, nav){
   chip.textContent=(d>0?'▲ ':'▼ ')+fmt0(d);
   cap.appendChild(chip); setTimeout(()=>chip.remove(), 2500);
 }
+// Each number and bar is remembered under its own name (card + row label + kind), never by its
+// position on the page: a bar may only ever move from its OWN previous value.
+function animKeyed(c, sel){
+  const seen={}, out=[];
+  c.querySelectorAll(sel).forEach(el=>{
+    const card=el.closest('.card'), row=el.closest('.bar-row'), h=card&&card.querySelector('h3'), lab=row&&row.querySelector('.top span:not(.amt):not(.pill)');
+    const kind=[...el.classList].filter(x=>!/^(over|warn|neg|muted)$/.test(x)).join('.');
+    let k=[card&&card.classList.contains('pace')?'pace':(h?h.textContent:''), lab?lab.textContent:'', kind].join('|');
+    seen[k]=(seen[k]||0)+1; k+='#'+seen[k];
+    out.push([k,el]);
+  });
+  return out;
+}
 function animSnapshot(c){
-  const nums=[...c.querySelectorAll(ANIM_NUM)].map(el=>{ if(el._cv!=null) return el._cv; const n=numIn(el.textContent); return n?n.v:null; });
-  const bars=[...c.querySelectorAll(ANIM_BAR)].map(el=>el._tw||el.style.width||'');
-  const dv=c.querySelector('.pace-bar .divider');
-  return { nums, bars, div: dv ? (dv._tl||dv.style.left) : null };
+  const v=c.querySelector('.view:not(.view-ghost)')||c, nums={}, bars={};
+  animKeyed(v, ANIM_NUM).forEach(([k,el])=>{ if(el._cv!=null){ nums[k]=el._cv; return; } const n=numIn(el.textContent); if(n) nums[k]=n.v; });
+  animKeyed(v, ANIM_BAR+',.pace-bar .divider').forEach(([k,el])=>{ bars[k]={ width:el.style.width, left:el.style.left }; });
+  return { nums, bars };
+}
+// Opening the app draws Home several times as data lands (this device's copy, then the cloud, then
+// Shared — which lowers what you've saved). Hold the bars until it has all arrived, then draw them
+// in once. Capped, so a slow or missing connection never leaves them hidden.
+const SETTLE_MS=1200;
+let _settle=null, _enterAt=0;            // _settle: null, or { personal, shared, timer } while waiting
+function startSettle(){
+  endSettle(true);
+  if(navigator.onLine===false) return;
+  _settle={ personal:false, shared:false, timer:setTimeout(()=>endSettle(), SETTLE_MS) };
+}
+function settled(which){ if(!_settle) return; _settle[which]=true; if(_settle.personal && _settle.shared) endSettle(); }
+function endSettle(silent){
+  if(!_settle) return;
+  clearTimeout(_settle.timer); _settle=null;
+  const v=document.querySelector('#content .view.hold'); if(!v) return;
+  v.classList.remove('hold');
+  if(!silent) barsEnter(v, 0);
+}
+// Bars arrive left to right; the big pace bar one section at a time, each with its label.
+// `at` = how far in to start, so data landing part-way doesn't restart or cut it short.
+const ENTER_MS=850;
+function barsEnter(v, at){
+  if(reduceMotion() || !v.animate) return;
+  if(!at) _enterAt=performance.now();
+  const play=(el,kf,duration,delay,easing)=>{ const a=el.animate(kf,{duration,delay:delay||0,easing:easing||'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}); if(at) a.currentTime=at; };
+  v.querySelectorAll('.fill,.track .seg,.ph-fill').forEach(el=>play(el,[{clipPath:'inset(-12px 100% -12px -12px)'},{clipPath:'inset(-12px)'}],420));
+  v.querySelectorAll('.pb-in').forEach(p=>{
+    const w=q=>{ const el=p.querySelector(q); return el?parseFloat(el.style.width)||0:0; };
+    const loss=p.querySelector('.s-loss'), stops=[];
+    const add=x=>{ if(x>1 && x<99 && x>(stops[stops.length-1]||0)+1) stops.push(x); };
+    if(w('.s-spend')){ if(loss) add(parseFloat(loss.style.left)); add(100-w('.s-spend')); }
+    else { add(w('.s-net')); add(w('.s-net')+w('.s-inc')); }
+    stops.push(100);
+    const STEP=210, GAP=70, n=stops.length, tot=n*STEP+(n-1)*GAP, cl=x=>'inset(0 '+(100-x)+'% 0 0)';
+    const kf=[{clipPath:cl(0),offset:0,easing:'ease-out'}];
+    stops.forEach((x,i)=>{
+      const t0=i*(STEP+GAP);
+      kf.push({clipPath:cl(x),offset:Math.min(1,(t0+STEP)/tot),easing:'linear'});
+      if(i<n-1) kf.push({clipPath:cl(x),offset:(t0+STEP+GAP)/tot,easing:'ease-out'});
+    });
+    play(p,kf,tot,0,'linear');
+  });
+  v.querySelectorAll('.pace-brk>div').forEach((el,i)=>play(el,[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],200,90+i*280));
 }
 function animAfterRender(c, snap, nav){
   const flash=_flashTxId; _flashTxId=null;
   const pgr=c.querySelector('.hero-pager'); if(pgr && _heroPg) pgr.scrollLeft=_heroPg*pgr.clientWidth;
-  heroChip(c, nav);
+  const holding=!!_settle, since=performance.now()-_enterAt;
+  heroChip(c, nav||holding);
+  if(holding) c.classList.add('hold');    // still loading: endSettle() draws the bars in
   if(!snap) return;                       // reduce motion: everything simply appears
+  const same=!nav && !holding;            // a value changed on the screen you're looking at
   // #1 numbers roll to their new value
-  c.querySelectorAll(ANIM_NUM).forEach((el,i)=>{
+  if(same) animKeyed(c, ANIM_NUM).forEach(([key,el])=>{
     if(el.children.length) return;
     const full=el.textContent, n=numIn(full); if(!n) return;
-    const from = snap.nums[i]!=null ? snap.nums[i] : 0;
+    const from = snap.nums[key]; if(from==null) return;
     if(Math.abs(from-n.v)<0.005) return;
     el._cv=n.v;
     const pre=full.slice(0,n.i), post=full.slice(n.i+n.len), t0=performance.now();
@@ -2143,16 +2211,18 @@ function animAfterRender(c, snap, nav){
     };
     requestAnimationFrame(step);
   });
-  // #2 bars grow from where they were (or from empty)
+  // #2 bars draw in once when you arrive; after that each glides from its own previous value
+  if(!holding){
+    if(nav) barsEnter(c, 0);
+    else if(_enterAt && since<ENTER_MS) barsEnter(c, since);
+    else animKeyed(c, ANIM_BAR+',.pace-bar .divider').forEach(([key,el])=>{
+      const was=snap.bars[key]; if(!was || !el.animate) return;
+      const a={}, b={};
+      ['width','left'].forEach(p=>{ if(was[p] && el.style[p] && was[p]!==el.style[p]){ a[p]=was[p]; b[p]=el.style[p]; } });
+      if(Object.keys(a).length) el.animate([a,b],{duration:ANIM_MS,easing:'cubic-bezier(.2,.8,.2,1)'});
+    });
+  }
   const grow=[];
-  c.querySelectorAll(ANIM_BAR).forEach((el,i)=>{
-    const to=el.style.width; if(!to) return;
-    const from = snap.bars[i] || '0%';
-    if(from===to) return;
-    el._tw=to; el.style.transition='none'; el.style.width=from; grow.push([el,'width',to]);
-  });
-  const dv=c.querySelector('.pace-bar .divider');
-  if(dv && dv.style.left){ const to=dv.style.left, from=snap.div||'0%'; if(from!==to){ dv._tl=to; dv.style.transition='none'; dv.style.left=from; grow.push([dv,'left',to]); } }
   // #8 donut slices sweep in when you arrive
   if(nav) c.querySelectorAll('.pie-svg circle').forEach(el=>{
     const to=el.getAttribute('stroke-dasharray'); if(!to) return;
@@ -2708,7 +2778,7 @@ function onPaceCard(savings, expectedIncome, remainingBudget, futureYM){
             : (projNet<-0.5 ? (fm?'planned shortfall ':'projected shortfall ')+when
                             : (fm?'planned to use your full budget':'on pace to use your full budget'));
 
-  let bar = `<div class="pace-bar">`;
+  let bar = `<div class="pace-bar"><div class="pb-in">`;
   if(netW>0.3) bar+=`<div class="seg s-net" style="width:${netW.toFixed(1)}%"></div>`;
   if(incW>0.3) bar+=`<div class="seg s-inc" style="width:${incW.toFixed(1)}%"></div>`;
   if(spendW>0.3) bar+=`<div class="s-spend" style="width:${spendW.toFixed(1)}%"></div>`;
@@ -2717,7 +2787,7 @@ function onPaceCard(savings, expectedIncome, remainingBudget, futureYM){
   const lossW = loss ? Math.max(0, 100 - spendW - keepW) : 0;
   if(lossW>0.3) bar+=`<div class="s-loss" style="left:${keepW.toFixed(1)}%;width:${lossW.toFixed(1)}%"></div>`;
   if(spend>0.5 && projNet>0.5 && keepW>1 && keepW<99) bar+=`<div class="divider" style="left:${keepW.toFixed(1)}%"></div>`;
-  bar+=`</div>`;
+  bar+=`</div></div>`;
 
   let brk='';
   if(spend>0.5 && projNet>0.5){
@@ -2800,7 +2870,7 @@ function spendPaceCard(spent, budget){
             : (over<-0.5 ? 'projected spend this month'
                          : 'on pace to use your full budget');
 
-  let bar=`<div class="pace-bar">`;
+  let bar=`<div class="pace-bar"><div class="pb-in">`;
   if(spentW>0.3) bar+=`<div class="seg s-net" style="width:${spentW.toFixed(1)}%"></div>`;
   if(extraW>0.3) bar+=`<div class="seg s-inc" style="width:${extraW.toFixed(1)}%"></div>`;
   if(budgetW>1 && budgetW<99) bar+=`<div class="divider" style="left:${budgetW.toFixed(1)}%"></div>`;
@@ -2808,7 +2878,7 @@ function spendPaceCard(spent, budget){
   const evenW=pct(budget*frac);
   if(evenW>1 && evenW<99) bar+=`<i class="ph-ghost" style="left:${evenW.toFixed(1)}%"></i>`;
   if(spentW>3) bar+=`<i class="here" style="left:${Math.min(97,spentW).toFixed(1)}%"></i>`;
-  bar+=`</div>`+evenPaceCap(spent, budget, frac);
+  bar+=`</div></div>`+evenPaceCap(spent, budget, frac);
 
   const remaining=Math.round((budget-spent)*100)/100;
   let list=`<div class="pace-list">`;
