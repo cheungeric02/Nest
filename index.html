@@ -805,9 +805,10 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 44;
+const APP_VERSION = 45;
 const PATCH_NOTES = [
-  { v:44, ver:'3.2', date:'2026-12-22', title:'Safer sync', notes:[
+  { v:45, ver:'3.2', date:'2026-12-22', title:'Safer sync', notes:[
+    'Savings goal now shows where the month is heading — what you’re on track to save, not only what’s left over so far — so it’s useful before your last payday.',
     'Bars no longer fill up and then shrink when you open Nest or switch tabs — they now draw in once, one section at a time.',
     'Receipt scanning: set it up once and your key now follows your account to every phone and computer you sign in on.',
     'Receipt scanning: you can let your partner scan with your key, so they don’t need to set anything up.',
@@ -2569,32 +2570,11 @@ function viewHome(){
     if(reflected>0) h+=`<div class="sub" style="margin:-4px 2px 10px">🤝 Includes <b>${fmt0(reflected)}</b> — your share of Shared expenses this month.</div>`;
   }
 
-  // savings goal
-  const goal=+sp.settings.savingsGoal||0;
-  if(goal>0){
-    const pct=Math.max(0,Math.min(100,(savings/goal)*100));
-    h+=`<div class="card"><h3>🎯 Savings goal</h3>
-      <div class="bar-row"><div class="top"><span class="amt"><b>${fmt(Math.max(0,savings))}</b> of ${fmt(goal)}</span>
-        <span class="pill ${savings>=goal?'ok':'over'}">${Math.round(pct)}%</span></div>
-        <div class="track"><div class="fill ${savings<0?'over':''}" style="width:${pct}%"></div></div></div>
-    </div>`;
-  }
-
-  // leftover / month-end nudge — money still unallocated after spending + savings goal
-  {
   const nowYM = ymKey(new Date());
   const isPast = viewMonth < nowYM, isCur = viewMonth === nowYM, isFuture = viewMonth > nowYM;
-  let daysLeft = 99;
-  if(isCur){ const t=new Date(); daysLeft = new Date(t.getFullYear(), t.getMonth()+1, 0).getDate() - t.getDate(); }
-  const remind = isPast || (isCur && daysLeft<=5);
-  const acked = !!((sp.settings.leftoverAck||{})[viewMonth]);
-  const goalNote = goal>0 ? ` and your ${fmt(goal)} savings goal` : '';
-
-  // money unallocated right now (actuals only)
-  const leftoverActual = Math.round((savings - goal)*100)/100;
 
   // forward projection for the current month (and a plan for future months):
-  //   net saved so far  + income still to come  − budget still to spend  − savings goal
+  //   net saved so far  + income still to come  − budget still to spend  (− savings goal, for leftovers)
   let remainingBudget = 0, expectedIncome = 0;
   if(isCur || isFuture){
     (sp.categories||[]).filter(c=>c.type==='expense'&&!c.pool).forEach(c=>{
@@ -2606,6 +2586,37 @@ function viewHome(){
     const bySalary = monthlySalary(sp)>0 ? Math.max(0, monthlySalary(sp) - income) : 0;
     expectedIncome = Math.max(upcomingIncomeIn(sp, viewMonth), bySalary);
   }
+
+  // savings goal — while the month is still running it's measured against where the month is heading
+  // (the same projection as the pace card); a finished month shows what was actually saved
+  const goal=+sp.settings.savingsGoal||0;
+  if(goal>0){
+    const ahead = activeSpace!=='shared' && !isPast && (expectedIncome>0.5 || remainingBudget>0.5);
+    const val = ahead ? Math.round((savings+expectedIncome-remainingBudget)*100)/100 : savings;
+    const f = ahead ? fmt0 : fmt, neg = val<(ahead?-0.5:0);
+    const pct=Math.max(0,Math.min(100,(val/goal)*100)), hit=val>=goal;
+    const amt = !ahead ? `<b>${f(Math.max(0,val))}</b> of ${f(goal)}`
+      : neg ? `projected <b>−${f(-val)}</b> · goal ${f(goal)}`
+      : `${isFuture?'planned':'on track for'} <b>${f(val)}</b> of ${f(goal)}`;
+    h+=`<div class="card"><h3>🎯 Savings goal</h3>
+      <div class="bar-row"><div class="top"><span class="amt">${amt}</span>
+        <span class="pill ${hit?'ok':'over'}">${hit?Math.round(pct):Math.min(99,Math.round(pct))}%</span></div>
+        <div class="track"><div class="fill ${neg?'over':''}" style="width:${pct}%"></div></div></div>
+      ${ahead&&isCur?`<div class="sub" style="margin-top:6px">Saved so far: <b>${savings<0?'−':''}${fmt0(Math.abs(savings))}</b></div>`:''}
+    </div>`;
+  }
+
+  // leftover / month-end nudge — money still unallocated after spending + savings goal
+  {
+  let daysLeft = 99;
+  if(isCur){ const t=new Date(); daysLeft = new Date(t.getFullYear(), t.getMonth()+1, 0).getDate() - t.getDate(); }
+  const remind = isPast || (isCur && daysLeft<=5);
+  const acked = !!((sp.settings.leftoverAck||{})[viewMonth]);
+  const goalNote = goal>0 ? ` and your ${fmt(goal)} savings goal` : '';
+
+  // money unallocated right now (actuals only)
+  const leftoverActual = Math.round((savings - goal)*100)/100;
+
   // only used before the final-days reminder (unchanged behaviour for the "set aside" card)
   const projLeftover = (isCur && !remind) ? Math.round((savings + expectedIncome - remainingBudget - goal)*100)/100 : leftoverActual;
 
