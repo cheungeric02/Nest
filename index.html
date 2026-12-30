@@ -805,9 +805,11 @@ const firebaseConfig = {
    the last build in that version (so the top entry's v always === APP_VERSION).
    What's New only pops up when the display version changes.
    ===================================================================== */
-const APP_VERSION = 45;
+const APP_VERSION = 46;
 const PATCH_NOTES = [
-  { v:45, ver:'3.2', date:'2026-12-22', title:'Safer sync', notes:[
+  { v:46, ver:'3.2', date:'2026-12-29', title:'Safer sync', notes:[
+    'Scanned receipts: choose Personal or Shared for the whole receipt, before or after it’s read. You can still send single items elsewhere.',
+    'Edit any saved expense to move it between Personal and Shared — its receipt photos move with it.',
     'Savings goal now shows where the month is heading — what you’re on track to save, not only what’s left over so far — so it’s useful before your last payday.',
     'Bars no longer fill up and then shrink when you open Nest or switch tabs — they now draw in once, one section at a time.',
     'Receipt scanning: set it up once and your key now follows your account to every phone and computer you sign in on.',
@@ -3635,7 +3637,7 @@ function openAdd(){
 }
 function openEdit(id){
   const sp=curSpace(); const t=(sp.transactions||[]).find(x=>x.id===id); if(!t) return;
-  addDraft={id:t.id, space:activeSpace, amount:trimNum(t.amount), type:t.type, categoryId:t.categoryId, date:t.date, vendor:t.vendor||'', note:t.note||'',
+  addDraft={id:t.id, space:activeSpace, from:activeSpace, amount:trimNum(t.amount), type:t.type, categoryId:t.categoryId, date:t.date, vendor:t.vendor||'', note:t.note||'',
             paidBy:t.paidBy||user.uid, splitType:(t.split&&t.split.type)||'equal',
             customMine:t.split&&t.split.shares?String(t.split.shares[user.uid]??''):'',
             customPct:(t.split&&t.split.pct!=null)?String(t.split.pct):'', repeat:'none',
@@ -3681,6 +3683,7 @@ function renderAddSheet(){
     <div class="between"><h2 style="margin:0">${isRec?'Edit recurring':(isEdit?'Edit':'Add')} ${d.type}</h2>
       ${isEdit?`<button class="icon-btn" onclick="deleteTx('${d.id}')" title="Delete">🗑️</button>`:''}</div>`;
   if(isEdit && d.scanId) html+=scanChipHTML(d);
+  const canMove = isEdit && d.type==='expense' && !!data.shared;   // saved expense: Personal ⇄ Shared
   if(showChooser){
     // type toggle + Personal/Shared chooser (+ ⭐ favourites) share one row to save vertical space
     html+=`<div class="addhead">
@@ -3696,6 +3699,14 @@ function renderAddSheet(){
   } else if(isFresh){
     // fresh income add — no space chooser, but keep the ⭐ favourites opener
     html+=`<div class="addhead"><div class="type-toggle">${toggleBtns}</div>${starBtn}</div>`;
+  } else if(canMove){
+    html+=`<div class="addhead"><div class="type-toggle">${toggleBtns}</div>
+      <div class="addhead-right"><div class="chips space-chips">
+        <button class="chip ${d.space==='personal'?'active':''}" onclick="setDraftSpace('personal')">Personal</button>
+        <button class="chip ${d.space==='shared'?'active':''}" onclick="setDraftSpace('shared')">Shared</button>
+      </div></div></div>${d.space!==d.from?`<div class="sub" style="margin:-4px 0 12px">${d.space==='shared'
+        ?'Moves to Shared when you save. Check the split below.'
+        :'Moves to your Personal budget when you save. It leaves Shared and no longer counts in settle-up.'}</div>`:''}`;
   } else {
     html+=`<div class="type-toggle">${toggleBtns}</div>`;
   }
@@ -3754,12 +3765,20 @@ function renderAddSheet(){
 function setDraftType(t){
   addDraft.type=t; addDraft.categoryId=null; addDraft.catAuto=false;
   if(t==='income' && !addDraft.id && !addDraft.recId) addDraft.space=activeSpace;  // mirrors renderAddSheet: income follows the space you're in
+  if(t==='income' && addDraft.from) addDraft.space=addDraft.from;   // only expenses move between spaces
   applyVendorAutoCat();
   renderAddSheet(!!addDraft.id);
 }
 function setDraftSpace(s){
   if(s==='shared' && !data.shared){ toast('Set up a Shared space first — open the Shared tab.'); return; }
+  if(s===addDraft.space) return;
+  const was=catById(draftSpace(), addDraft.categoryId);
   addDraft.space=s; addDraft.categoryId=null; addDraft.catAuto=false; // categories differ per space
+  if(addDraft.id && was){          // editing: keep the same category if the other space has one by that name
+    const nm=String(was.name||'').trim().toLowerCase();
+    const c=asArray(draftSpace().categories).find(x=>x.type===addDraft.type && String(x.name||'').trim().toLowerCase()===nm);
+    if(c) addDraft.categoryId=c.id;
+  }
   applyVendorAutoCat();
   renderAddSheet(!!addDraft.id);
 }
@@ -4736,6 +4755,14 @@ function saveTx(){
   if(!d.categoryId){ toast('Pick a category'); return; }
   if(!d.id && !d.recId && d.type==='expense' && !(d.vendor||'').trim()){ toast('Add a store / vendor'); return; }  // required on new adds only, not edits
   if(d._saving) return;                 // guard: ignore a second Save tap on the same entry
+  const moving = !!(d.id && d.from && d.from!==d.space);
+  if(moving){
+    if(!TEST_MODE && !(syncLoaded.personal && syncLoaded.shared)){ toast('Still loading your budget… try again in a moment'); return; }
+    const src=d.from==='shared'?data.shared:data.personal;
+    if(!asArray(src&&src.transactions).some(x=>x.id===d.id)){ toast('This entry was already moved or deleted'); closeSheet(); render(); return; }
+    if((d.receipts||[]).some(r=>!r.url&&!r.missing)){ toast('The receipt photo is still loading — try again in a moment'); return; }
+    if((d.receipts||[]).some(r=>r.missing) && !confirm('A receipt photo couldn’t be loaded, so it won’t move with this entry. Move it anyway?')) return;
+  }
   d._saving=true;
   const sp=draftSpace(); const amtR=Math.round(amt*100)/100;
   const isSharedExp = d.space==='shared' && d.type==='expense';
@@ -4775,6 +4802,8 @@ function saveTx(){
     return;
   }
 
+  if(moving){ moveTx(d, sp, amtR, isSharedExp); return; }
+
   const t={id:d.id||uid(), date:d.date, amount:amtR, categoryId:d.categoryId, vendor:d.vendor.trim(), note:d.note.trim(), type:d.type};
   if(!d.id) t.at=Date.now();          // creation timestamp → orders same-day entries newest-first in the Activity tab
   const rc=d.receipts||[];
@@ -4794,7 +4823,31 @@ function saveTx(){
   saveSpace(d.space); render();
   toast(d.id?'Updated':'Added '+fmt(amt));
 }
+// A saved expense changes space: added to the new one under a fresh id (so sync can't mistake it
+// for the entry deleted from the old one), then removed from the old one. Photos are stored per
+// space, so they're copied too; the originals go only once the copies are confirmed saved.
+function moveTx(d, sp, amtR, isSharedExp){
+  const src=d.from==='shared'?data.shared:data.personal;
+  const old=asArray(src.transactions).find(x=>x.id===d.id);
+  const t={id:uid(), date:d.date, amount:amtR, categoryId:d.categoryId, vendor:d.vendor.trim(), note:d.note.trim(), type:d.type, at:old.at!=null?old.at:Date.now()};
+  if(old.scanId) t.scanId=old.scanId;
+  const pics=(d.receipts||[]).filter(r=>r.url);
+  if(pics.length) t.receipts=pics.map(r=>r.id);
+  if(isSharedExp){ t.paidBy=d.paidBy; t.split=computeSplit(sp,amtR,d.paidBy,d.splitType,d.customMine,d.customPct); }
+  const oldHadPics=asArray(old.receipts).length, anyMissing=(d.receipts||[]).some(r=>r.missing);
+  const from=d.from, to=d.space, oldId=d.id;
+  Promise.resolve(writeReceipts(to, t.id, pics.map(r=>({id:r.id,url:r.url})), []))
+    .then(ok=>{ if(ok!==false && oldHadPics && !anyMissing) deleteAllReceipts(from, oldId); });
+  sp.transactions=asArray(sp.transactions); sp.transactions.push(t);
+  src.transactions=asArray(src.transactions).filter(x=>x.id!==oldId);
+  const what=c=>`${c}${t.vendor?' · '+t.vendor:''} · ${fmt(amtR)}`;
+  if(to==='shared') logActivity('shared','🧾','Added expense', what(catName(sp,t.categoryId)));
+  else logActivity('shared','↩️','Moved an expense out of Shared', what(catName(src,old.categoryId)));
+  saveSpace(to); saveSpace(from); render();
+  toast('Moved to '+(to==='shared'?'Shared':'Personal'));
+}
 function deleteTx(id){
+  if(addDraft.from) addDraft.space=addDraft.from;      // a half-made move: delete it from where it really is
   const sp=draftSpace(); const old=asArray(sp.transactions).find(t=>t.id===id);
   sp.transactions=asArray(sp.transactions).filter(t=>t.id!==id);
   if(old && asArray(old.receipts).length) deleteAllReceipts(addDraft.space, id);
@@ -4847,7 +4900,7 @@ function writeReceipts(space, txId, adds, removes){
     catch(e){ toast('⚠️ Not enough device storage for that photo'); }
     return;
   }
-  db.ref(path).update(upd).catch(rcptErr);
+  return db.ref(path).update(upd).catch(err=>{ rcptErr(err); return false; });
 }
 function deleteAllReceipts(space, txId){
   const path=receiptPath(space, txId);
@@ -5254,6 +5307,7 @@ function rcPickHTML(){
     </div>
     <input type="file" id="scCam" accept="image/*" capture="environment" hidden onchange="addScanFiles(this)">
     <input type="file" id="scGal" accept="image/*" multiple hidden onchange="addScanFiles(this)">
+    ${rcHomeHTML()}
     ${seen?'':`<div class="sc-note">The photo is sent to Google Gemini to be read. On Google’s free tier it may be used to improve their products.</div>`}
     <button class="btn filled block mt16" ${n?'':'disabled style="opacity:.5"'} onclick="rcRead()">Read receipt</button>
     <button class="btn text block" onclick="scanDraft=null;openAdd()">Enter it by hand instead</button>`;
@@ -5423,7 +5477,7 @@ function rcBuild(){
       categoryId: it.dest==='out'?'out':rcCatId(it), dest:it.dest })) });
 }
 function rcDestLabel(dest){
-  if(dest==='mine') return 'Mine'; if(dest==='shared') return 'Shared'; if(dest==='out') return 'Left out';
+  if(dest==='mine') return rcPlan('mine').space==='personal'?'Personal':'Mine'; if(dest==='shared') return 'Shared'; if(dest==='out') return 'Left out';
   return esc(partnerDisplayName())+'’s';
 }
 function rcPlanText(dest){
@@ -5445,6 +5499,18 @@ function rcDateWarn(d){
 function rcDests(){ const a=['mine']; if(data.shared){ a.push('shared'); if(rcHasPartner()) a.push('theirs'); } a.push('out'); return a; }
 function rcDestChips(cur, fn){
   return rcDests().map(d=>`<button class="chip ${cur===d?'active':''}" onclick="${fn}'${d}')">${d==='out'?'Leave out':rcDestLabel(d)}</button>`).join('');
+}
+// Whole-receipt choice, on the photo step and at the top of the review
+function rcHomeHTML(){
+  if(!data.shared) return '';
+  const sd=scanDraft, real=sd.items.filter(x=>!x.isDiscount && x.dest!=='out');
+  const cur=real.length ? (real.every(x=>x.dest===real[0].dest)?real[0].dest:'mix') : sd.home;
+  return `<div class="field mt8"><label>Save this receipt to</label><div class="chips">${rcDests().filter(d=>d!=='out').map(d=>
+      `<button class="chip ${cur===d?'active':''}" onclick="rcSetHome('${d}')">${d==='mine'?'🧍 ':d==='shared'?'🤝 ':''}${rcDestLabel(d)}</button>`).join('')}</div>
+      ${cur==='mix'?'<div class="sub mt8">Items are going to different places. Tap one to send them all there.</div>':''}</div>`;
+}
+function rcSetHome(dest){
+  const sd=scanDraft; sd.home=dest; sd.items.forEach(it=>{ if(it.dest!=='out') it.dest=dest; }); sd.open=null; rcRender();
 }
 function rcCatChips(dest, curName, fn){
   if(dest==='out') return '';
@@ -5482,13 +5548,14 @@ function rcReviewHTML(){
     </div>
     ${dw?`<div class="sc-warn">⚠️ ${dw}</div>`:(sd.dateRead===false?`<div class="sc-warn">⚠️ No date found on the receipt — using today</div>`:'')}`;
 
+  h+=rcHomeHTML();
   const gap=R.unmatchedCents;
   if(!R.hasTotal) h+=`<div class="sc-bar">No total found on the receipt — check the amounts below.</div>`;
   else if(Math.abs(gap)<=2) h+=`<div class="sc-bar ok">✓ Matches the receipt total ${money(R.totalCents)}${Math.abs(R.subGapCents)>2?`<div class="sc-bsub">The printed subtotal reads ${money(R.subGapCents)} different, but items + tax add up.</div>`:''}</div>`;
   else h+=`<div class="sc-bar bad">⚠️ Off by ${money(Math.abs(gap))} — the lines and tax come to ${money(R.totalCents-gap)}, the receipt says ${money(R.totalCents)}.
       <div class="sc-bsub">Fix a price below, or <button class="sc-link" onclick="rcAddLine(${gap})">add the difference as its own line</button>.</div></div>`;
 
-  h+=`<div class="sub" style="margin:10px 0 6px">Tap an item to change where it goes, or a heading to move the whole group.</div>`;
+  h+=`<div class="sub" style="margin:10px 0 6px">Tap an item or a heading to send just that part somewhere else or change its category.</div>`;
   groups.forEach(g=>{
     const out=g.dest==='out', unsure=!out&&g.categoryId==='unsure';
     const plan=out?null:rcPlan(g.dest), sp=plan?(plan.space==='shared'?data.shared:data.personal):null;
